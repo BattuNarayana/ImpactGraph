@@ -7,7 +7,9 @@ import {
   Controls,
   Handle,
   MarkerType,
-  Panel,
+  useStore,
+  getViewportForBounds,
+  getNodesBounds,
   Position,
   useReactFlow,
   type Node,
@@ -45,7 +47,10 @@ type GraphNodeData = {
   filePath: string;
   isSelected?: boolean;
   isImpacted?: boolean;
-  degree?: number;
+  root?: boolean;
+  simple?: boolean;
+  branches?: { direction: Direction; total: number; shown: number }[];
+  toggleBranch?: (direction: Direction, more?: boolean) => void;
   [key: string]: unknown;
 };
 
@@ -64,14 +69,14 @@ function layoutGraph(
   graph.setDefaultEdgeLabel(() => ({}));
   graph.setGraph({
     rankdir: "LR",
-    nodesep: 50,
-    ranksep: 100,
+    nodesep: 24,
+    ranksep: 40,
     marginx: 30,
     marginy: 30,
   });
 
   graphNodes.forEach((node) => {
-    graph.setNode(node.id, { width: 250, height: 100 });
+    graph.setNode(node.id, { width: 216, height: 90 });
   });
 
   graphEdges.forEach((edge) => {
@@ -86,8 +91,8 @@ function layoutGraph(
     return {
       ...node,
       position: {
-        x: position.x - 125,
-        y: position.y - 50,
+        x: position.x - 108,
+        y: position.y - 45,
       },
     };
   });
@@ -198,93 +203,47 @@ function normalizeImpacted(data: unknown): string[] {
 // CUSTOM REACT FLOW NODE COMPONENT
 // ==========================================
 
-const CustomNetworkNode = ({ data }: NodeProps<ImpactGraphNode>) => {
-  const isSelected = data.isSelected;
-  const isImpacted = data.isImpacted;
-
-  let borderColor = "border-cyan-500/40 hover:border-cyan-400";
-  let bgColor = "bg-slate-900/90";
-  let textColor = "text-slate-100";
-  let glowStyle = "shadow-[0_0_15px_rgba(6,182,212,0.15)]";
-  let badgeBg = "bg-cyan-950 text-cyan-300 border-cyan-800";
-
-  if (isSelected) {
-    borderColor = "border-amber-400 ring-2 ring-amber-400/50";
-    bgColor = "bg-amber-950/80";
-    textColor = "text-amber-100";
-    glowStyle = "shadow-[0_0_25px_rgba(251,191,36,0.4)]";
-    badgeBg = "bg-amber-900 text-amber-200 border-amber-600";
-  } else if (isImpacted) {
-    borderColor = "border-rose-500 ring-2 ring-rose-500/40";
-    bgColor = "bg-rose-950/80";
-    textColor = "text-rose-100";
-    glowStyle = "shadow-[0_0_25px_rgba(244,63,94,0.4)]";
-    badgeBg = "bg-rose-900 text-rose-200 border-rose-600";
-  }
-
-  return (
-    <div
-      className={`relative min-w-[220px] max-w-[260px] rounded-xl border ${borderColor} ${bgColor} ${glowStyle} p-3.5 backdrop-blur-md transition-all duration-300`}
-    >
-      <Handle
-        type="target"
-        position={Position.Left}
-        className="!h-2.5 !w-2.5 !border-2 !border-slate-900 !bg-cyan-400"
-      />
-
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2 overflow-hidden">
-          <span
-            className={`h-2 w-2 shrink-0 rounded-full ${
-              isSelected
-                ? "animate-ping bg-amber-400"
-                : isImpacted
-                ? "animate-pulse bg-rose-400"
-                : "bg-cyan-400"
-            }`}
-          />
-          <p className={`truncate text-xs font-bold tracking-wide ${textColor}`}>
-            {data.label}
-          </p>
-        </div>
-        <span
-          className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-mono font-semibold ${badgeBg}`}
-        >
-          {isSelected ? "TARGET" : isImpacted ? "AFFECTED" : "NODE"}
-        </span>
-      </div>
-
-      {data.filePath && (
-        <p className="mt-2 truncate font-mono text-[10px] text-slate-400">
-          {data.filePath}
-        </p>
-      )}
-
-      <Handle
-        type="source"
-        position={Position.Right}
-        className="!h-2.5 !w-2.5 !border-2 !border-slate-900 !bg-cyan-400"
-      />
+const CustomNetworkNode = ({ id, data }: NodeProps<ImpactGraphNode>) => (
+  <div className={`w-[216px] rounded-lg border px-3 py-2 ${data.simple ? "bg-blue-950" : "bg-slate-900 shadow-lg"} ${data.isSelected ? "border-amber-400" : data.isImpacted ? "border-rose-400" : "border-slate-600"}`}>
+    <Handle type="target" position={Position.Left} />
+    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+      <span>{data.root ? "Focus class" : "Class"}</span>
+      {data.isSelected ? <span className="text-amber-300">Impact target</span> : data.isImpacted ? <span className="text-rose-300">Affected</span> : null}
     </div>
-  );
-};
+    <p title={[id, data.filePath].filter(Boolean).join(" · ")} className="truncate text-sm font-semibold text-white">{data.label}</p>
+    <div className="nodrag nopan mt-2 flex flex-wrap gap-1">
+      {data.branches?.map(({ direction, total, shown }) => {
+        const label = direction === "dependencies" ? "Uses" : "Used by";
+        return <React.Fragment key={direction}>
+          <button type="button" aria-label={`${shown ? "Collapse" : "Expand"} ${direction} of ${id}`}
+            aria-expanded={shown > 0} disabled={!total}
+            className="rounded border border-slate-600 px-1.5 py-1 text-[11px] text-cyan-200 hover:bg-slate-700 disabled:opacity-40"
+            onClick={(event) => { event.stopPropagation(); data.toggleBranch?.(direction); }}>
+            {shown ? "−" : "+"} {label} {total}
+          </button>
+          {shown > 0 && shown < total && <button type="button" aria-label={`More ${direction} of ${id}`}
+            className="text-xs text-cyan-300" onClick={(event) => { event.stopPropagation(); data.toggleBranch?.(direction, true); }}>More</button>}
+        </React.Fragment>;
+      })}
+    </div>
+    <Handle type="source" position={Position.Right} />
+  </div>
+);
 
-
-function FitViewButton() {
-  const { fitView } = useReactFlow();
-
-  return (
-    <Panel position="top-right">
-      <button
-        onClick={() => {
-          void fitView({ padding: 0.2, duration: 400 });
-        }}
-        className="rounded-lg border border-cyan-500/50 bg-slate-900/95 px-3 py-2 text-xs font-semibold text-cyan-300 shadow-lg transition hover:bg-cyan-950"
-      >
-        ⛶ Fit to Screen
-      </button>
-    </Panel>
-  );
+function FrameNeighborhood({ layout }: { layout: ImpactGraphNode[] }) {
+  const width = useStore(state => state.width);
+  const height = useStore(state => state.height);
+  const { setViewport } = useReactFlow();
+  const bounds = useMemo(() => getNodesBounds(layout.map(node => ({
+    ...node, width: 216, height: 90,
+  }))), [layout]);
+  const { x, y, width: graphWidth, height: graphHeight } = bounds;
+  useEffect(() => {
+    if (!width || !height || !graphWidth || !graphHeight) return;
+    const viewport = getViewportForBounds({ x, y, width: graphWidth, height: graphHeight }, width, height, 0.1, 1.15, 0.15);
+    void setViewport(viewport);
+  }, [graphHeight, graphWidth, height, setViewport, width, x, y]);
+  return null;
 }
 
 // ==========================================
@@ -361,32 +320,13 @@ export default function Home() {
 
         return {
           ...node,
-          type: enhancedUiMode ? "custom" : undefined,
+          type: "custom",
           data: {
             ...node.data,
+            simple: !enhancedUiMode,
             isSelected,
             isImpacted,
           },
-          style: enhancedUiMode
-            ? undefined
-            : {
-                ...node.style,
-                background: isSelected
-                  ? "#854d0e"
-                  : isImpacted
-                  ? "#7f1d1d"
-                  : "#172554",
-                color: "#e0e7ff",
-                border: isSelected
-                  ? "2px solid #facc15"
-                  : isImpacted
-                  ? "2px solid #f87171"
-                  : "1px solid #3b82f6",
-                borderRadius: 10,
-                padding: 12,
-                width: 210,
-                fontSize: 12,
-              },
         };
       });
     },
@@ -428,7 +368,7 @@ export default function Home() {
         id: `${item.source}-${item.target}-${index}`,
         source: item.source,
         target: item.target,
-        animated: true,
+        animated: false,
         markerEnd: { type: MarkerType.ArrowClosed, color: "#38bdf8" },
         style: {
           stroke: enhancedUiMode ? "#38bdf8" : "#60a5fa",
@@ -642,21 +582,27 @@ export default function Home() {
     neighborhood.edges,
   ), [neighborhood, nodeById]);
   const visibleNodes = useMemo(
-    () => applyHighlights(positioned, selectedClass, analysisComplete ? impactedClasses : []),
-    [analysisComplete, applyHighlights, impactedClasses, positioned, selectedClass],
+    () => applyHighlights(positioned, selectedClass, analysisComplete ? impactedClasses : []).map((node) => ({
+      ...node, data: { ...node.data, root: node.id === rootId,
+        branches: (["dependencies", "dependents"] as const).map((direction) => ({
+          direction, total: index[direction].get(node.id)?.length ?? 0,
+          shown: branchLimits.get(branchKey(node.id, direction)) ?? 0,
+        })),
+        toggleBranch: (direction: Direction, more = false) => setBranch(node.id, direction, more),
+      },
+    })),
+    [analysisComplete, applyHighlights, branchLimits, impactedClasses, index, positioned, rootId, selectedClass],
   );
 
   const visibleIds = useMemo(() => new Set(neighborhood.nodeIds), [neighborhood]);
   const inspector = inspectedId && visibleIds.has(inspectedId) ? inspectedId : rootId;
-  const inspectedNode = inspector ? nodeById.get(inspector) : undefined;
 
-  function setBranch(direction: Direction, action: "toggle" | "more") {
-    if (!inspector) return;
-    const key = branchKey(inspector, direction);
+  function setBranch(id: string, direction: Direction, more: boolean) {
+    const key = branchKey(id, direction);
     setBranchLimits((current) => {
       const next = new Map(current);
       const shown = current.get(key) ?? 0;
-      if (action === "toggle" && shown > 0) next.delete(key);
+      if (!more && shown > 0) next.delete(key);
       else next.set(key, shown + BRANCH_PAGE_SIZE);
       return next;
     });
@@ -982,10 +928,10 @@ export default function Home() {
 
           <div className="mt-4 flex items-center gap-4 text-[11px] text-slate-500">
             <span className="flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-amber-400" /> Selected Focus
+              <span className="h-2 w-2 rounded-full bg-amber-400" /> Impact target
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-rose-500" /> Downstream Affected
+              <span className="h-2 w-2 rounded-full bg-rose-500" /> Affected dependents
             </span>
             <span className="flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-cyan-500" /> Active Edge
@@ -1088,9 +1034,9 @@ export default function Home() {
           </div>
         )}
 
-        <div className="min-h-[500px] overflow-hidden rounded-2xl border border-slate-800/80 bg-slate-900/60 backdrop-blur-md shadow-2xl">
+        <div className="overflow-hidden rounded-2xl border border-slate-800/80 bg-slate-900/60 backdrop-blur-md shadow-2xl">
           {loading ? (
-            <div className="flex h-[500px] items-center justify-center text-xs text-slate-400 font-mono">
+            <div className="flex h-40 items-center justify-center text-xs text-slate-400 font-mono">
               <span className="animate-pulse">Loading dependency graph structure...</span>
             </div>
           ) : error ? (
@@ -1117,59 +1063,30 @@ export default function Home() {
                     Collapse all branches
                   </button>
                 </div>
-                {inspector && inspectedNode && (
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-xs text-slate-400">Inspecting</p>
-                      <p className="break-all text-sm font-semibold text-white" title={inspector}>{inspector}</p>
-                      {inspectedNode.data.filePath && (
-                        <p className="max-w-96 truncate text-xs text-slate-400" title={inspectedNode.data.filePath}>
-                          {inspectedNode.data.filePath}
-                        </p>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {(["dependencies", "dependents"] as const).map((direction) => {
-                        const total = index[direction].get(inspector)?.length ?? 0;
-                        const limit = branchLimits.get(branchKey(inspector, direction)) ?? 0;
-                        const label = direction === "dependencies" ? "Dependencies" : "Dependents";
-                        return (
-                          <div key={direction} className="flex gap-1">
-                            <button
-                              type="button"
-                              aria-expanded={limit > 0}
-                              disabled={total === 0}
-                              onClick={() => setBranch(direction, "toggle")}
-                              className="rounded border border-cyan-600/50 bg-cyan-950/60 px-2.5 py-1.5 text-xs text-cyan-100 hover:border-cyan-400 disabled:opacity-50"
-                            >
-                              {limit > 0 ? "Collapse" : "Expand"} {label} ({total})
-                            </button>
-                            {limit > 0 && limit < total && (
-                              <button
-                                type="button"
-                                onClick={() => setBranch(direction, "more")}
-                                className="rounded border border-slate-600 px-2.5 py-1.5 text-xs text-slate-100 hover:border-cyan-400"
-                              >
-                                More {label.toLowerCase()} ({total - limit})
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })}
-                      {inspector !== rootId && (
-                        <button
-                          type="button"
-                          onClick={() => { setFocusRoot(inspector); setBranchLimits(new Map()); }}
-                          className="rounded border border-slate-600 px-2.5 py-1.5 text-xs text-slate-100 hover:border-cyan-400"
-                        >
-                          Focus inspected class
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <label className="grid flex-1 gap-1 text-slate-300">Find a class to focus
+                    <input aria-label="Find a class to focus" list="explorer-class-options" placeholder="Class or package name"
+                      className="min-w-0 rounded border border-slate-600 bg-slate-950 px-2 py-1.5 text-white"
+                      value={nodeSearchQuery} onChange={(event) => {
+                        const value = event.target.value;
+                        setNodeSearchQuery(value);
+                        if (nodeById.has(value)) handleClassChange(value);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" && filteredNodes.length === 1) handleClassChange(filteredNodes[0].id);
+                      }} />
+                  </label>
+                  <datalist id="explorer-class-options">{filteredNodes.slice(0, 100).map(node => <option key={node.id} value={node.id} />)}</datalist>
+                  {inspector && inspector !== rootId && <button type="button" className="rounded border border-slate-600 px-2 py-1.5"
+                    onClick={() => handleClassChange(inspector)}>Focus {nodeById.get(inspector)?.data.label}</button>}
+                  <button type="button" className="rounded border border-amber-700 px-2 py-1.5 text-amber-200 disabled:opacity-40"
+                    disabled={!selectedClass || busy} onClick={analyzeImpact}>Analyze {nodeById.get(selectedClass)?.data.label || "selected class"}</button>
+                </div>
+                <p aria-live="polite" className="break-words text-xs text-slate-300">
+                  {analysisComplete ? `${impactedClasses.length} classes affected by ${selectedClass}` : "Select a card to analyze it. Arrows point from a class to the class it uses."}
+                </p>
               </div>
-              <div className="h-[650px] w-full">
+              <div className="h-[clamp(260px,45vh,460px)] w-full">
               <ReactFlow
                 key={`${activeProjectId}-${rootId}`}
                 nodes={visibleNodes}
@@ -1178,13 +1095,12 @@ export default function Home() {
                 onNodeClick={(_, node) => handleClassChange(node.id, false)}
                 nodesConnectable={false}
                 nodesDraggable={false}
-                fitView
                 minZoom={0.1}
                 className="bg-slate-950"
               >
                 <Background color="#1e293b" gap={24} size={1} />
-                <Controls className="!border-slate-800 !bg-slate-900 !fill-slate-200 !text-slate-200 shadow-lg [&>button]:!border-b-slate-800 [&>button]:!bg-slate-900 [&>button]:!fill-slate-200 [&>button:hover]:!bg-slate-800" />
-                <FitViewButton />
+                <Controls showInteractive={false} fitViewOptions={{ padding: 0.12, maxZoom: 1.15 }} className="!border-slate-800 !bg-slate-900 !fill-slate-200 !text-slate-200 shadow-lg [&>button]:!border-b-slate-800 [&>button]:!bg-slate-900 [&>button]:!fill-slate-200 [&>button:hover]:!bg-slate-800" />
+                <FrameNeighborhood layout={positioned} />
               </ReactFlow>
               </div>
             </div>

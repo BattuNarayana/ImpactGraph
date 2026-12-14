@@ -49,7 +49,7 @@ Reload the dashboard and select **Shop Demo**. It should show four classes and t
 
 ## Explore the dependency map
 
-Filter by class name or package and select a class to focus the graph. Click a class on the canvas to inspect it, then expand its **Dependencies** or **Dependents**. Use **More** to reveal additional neighbors, **Collapse all branches** to return to the focused class, and **Fit to Screen** after expanding a large branch. Impact analysis still evaluates the full graph and highlights affected classes visible on the canvas; the Impact List shows all results.
+Use **Find a class to focus** to choose the starting card. On any card, **Uses** shows its dependencies and **Used by** shows its dependents. Toggle either direction independently, or use **More** to page through neighbors. Click a card to select the impact target, then choose **Analyze**. **Focus** starts a new graph from the selection. **Collapse all branches** returns to the current focus. The canvas adjusts when its layout changes, and its zoom and fit controls are in the lower left. The Impact List shows all analysis results, including classes outside the visible graph.
 
 See the [project audit and prioritized backlog](docs/project-audit.md) for the remaining academic milestones.
 
