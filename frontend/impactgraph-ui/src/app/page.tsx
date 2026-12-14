@@ -6,6 +6,7 @@ import {
   Background,
   Controls,
   Handle,
+  MarkerType,
   Panel,
   Position,
   useReactFlow,
@@ -15,8 +16,14 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import dagre from "@dagrejs/dagre";
+import {
+  BRANCH_PAGE_SIZE, branchKey, buildDependencyIndex, visibleNeighborhood,
+  type BranchLimits, type Direction,
+} from "@/lib/dependency-explorer";
 
-const API_BASE = "http://localhost:8080/api/projects";
+const API_BASE = `${(process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080").replace(/\/+$/, "")}/api/projects`;
+
+type ProjectOption = { id: number; projectName: string };
 
 // ==========================================
 // TYPES & DATA MODELS
@@ -221,7 +228,7 @@ const CustomNetworkNode = ({ data }: NodeProps<ImpactGraphNode>) => {
     >
       <Handle
         type="target"
-        position={Position.Top}
+        position={Position.Left}
         className="!h-2.5 !w-2.5 !border-2 !border-slate-900 !bg-cyan-400"
       />
 
@@ -255,7 +262,7 @@ const CustomNetworkNode = ({ data }: NodeProps<ImpactGraphNode>) => {
 
       <Handle
         type="source"
-        position={Position.Bottom}
+        position={Position.Right}
         className="!h-2.5 !w-2.5 !border-2 !border-slate-900 !bg-cyan-400"
       />
     </div>
@@ -305,19 +312,52 @@ export default function Home() {
   // UI/UX Enhancements State
   const [enhancedUiMode, setEnhancedUiMode] = useState(true);
   const [nodeSearchQuery, setNodeSearchQuery] = useState("");
+  const [focusRoot, setFocusRoot] = useState<string | null>(null);
+  const [inspectedId, setInspectedId] = useState<string | null>(null);
+  const [branchLimits, setBranchLimits] = useState<BranchLimits>(() => new Map());
 
   const nodeTypes = useMemo(() => ({ custom: CustomNetworkNode }), []);
-  const [activeProjectId, setActiveProjectId] = useState(2);
-const API = `${API_BASE}/${activeProjectId}`;
+  const [projects, setProjects] = useState<ProjectOption[]>([]);
+  const [activeProjectId, setActiveProjectId] = useState<number | null>(null);
+  const [loadingProjects, setLoadingProjects] = useState(true);
+  const API = activeProjectId === null ? null : `${API_BASE}/${activeProjectId}`;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadProjects() {
+      try {
+        const response = await fetch(API_BASE, { signal: controller.signal });
+        if (!response.ok) throw new Error(`Could not load projects (${response.status}).`);
+        const saved: ProjectOption[] = await response.json();
+        if (controller.signal.aborted) return;
+        const ordered = [...saved].sort((a, b) => b.id - a.id);
+        setProjects(ordered);
+        setActiveProjectId(ordered[0]?.id ?? null);
+        setLoading(ordered.length > 0);
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setError(err instanceof Error ? err.message : "Could not load projects.");
+          setLoading(false);
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoadingProjects(false);
+      }
+    }
+
+    void loadProjects();
+    return () => controller.abort();
+  }, []);
+
   const applyHighlights = useCallback(
     (
       graphNodes: ImpactGraphNode[],
       selected: string,
       impacted: string[]
     ): ImpactGraphNode[] => {
+      const impactedIds = new Set(impacted);
       return graphNodes.map((node) => {
         const isSelected = node.id === selected;
-        const isImpacted = impacted.includes(node.id);
+        const isImpacted = impactedIds.has(node.id);
 
         return {
           ...node,
@@ -353,13 +393,12 @@ const API = `${API_BASE}/${activeProjectId}`;
     [enhancedUiMode]
   );
 
-  async function loadGraph() {
+  async function loadGraph(signal?: AbortSignal) {
+    if (!API) return;
     try {
-      setError("");
-
       const [graphResponse, summaryResponse] = await Promise.all([
-        fetch(`${API}/graph`),
-        fetch(`${API}/summary`),
+        fetch(`${API}/graph`, { signal }),
+        fetch(`${API}/summary`, { signal }),
       ]);
 
       if (!graphResponse.ok || !summaryResponse.ok) {
@@ -370,11 +409,14 @@ const API = `${API_BASE}/${activeProjectId}`;
 
       const graph: GraphData = await graphResponse.json();
       const stats = await summaryResponse.json();
+      if (signal?.aborted) return;
 
       const newNodes: ImpactGraphNode[] = graph.nodes.map((item) => ({
         id: item.id,
         type: enhancedUiMode ? "custom" : undefined,
         position: { x: 0, y: 0 },
+        sourcePosition: Position.Right,
+        targetPosition: Position.Left,
         data: {
           label: item.label,
           filePath: item.filePath,
@@ -387,22 +429,16 @@ const API = `${API_BASE}/${activeProjectId}`;
         source: item.source,
         target: item.target,
         animated: true,
+        markerEnd: { type: MarkerType.ArrowClosed, color: "#38bdf8" },
         style: {
           stroke: enhancedUiMode ? "#38bdf8" : "#60a5fa",
           strokeWidth: enhancedUiMode ? 2 : 1.5,
         },
       }));
 
-      const positionedNodes = layoutGraph(newNodes, newEdges);
-
-      setNodes(
-        applyHighlights(
-          positionedNodes,
-          analysisComplete ? selectedClass : "",
-          analysisComplete ? impactedClasses : []
-        )
-      );
+      setNodes(newNodes);
       setEdges(newEdges);
+      setError("");
 
       setSummary({
         totalClasses: Number(stats.totalClasses ?? graph.nodes.length),
@@ -414,17 +450,19 @@ const API = `${API_BASE}/${activeProjectId}`;
         ),
       });
     } catch (err) {
+      if (signal?.aborted) return;
       setError(
         err instanceof Error
           ? err.message
           : "Something went wrong while loading the graph."
       );
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }
 
   async function rescan() {
+    if (!API) return;
     setScanning(true);
     setError("");
     setImpactError("");
@@ -439,6 +477,9 @@ const API = `${API_BASE}/${activeProjectId}`;
       }
 
       setSelectedClass("");
+      setFocusRoot(null);
+      setInspectedId(null);
+      setBranchLimits(new Map());
       await loadGraph();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Scan failed.");
@@ -448,7 +489,7 @@ const API = `${API_BASE}/${activeProjectId}`;
   }
 
   async function analyzeImpact() {
-    if (!selectedClass) return;
+    if (!selectedClass || !API) return;
 
     setAnalyzing(true);
     setImpactError("");
@@ -470,9 +511,6 @@ const API = `${API_BASE}/${activeProjectId}`;
       setImpactedClasses(impacted);
       setAnalysisComplete(true);
 
-      setNodes((current) =>
-        applyHighlights(current, selectedClass, impacted)
-      );
     } catch (err) {
       setImpactError(
         err instanceof Error ? err.message : "Impact analysis failed."
@@ -483,89 +521,160 @@ const API = `${API_BASE}/${activeProjectId}`;
   }
 
   
-async function importGitHubRepository() {
-  const url = repoUrl.trim();
+  async function importGitHubRepository() {
+    const url = repoUrl.trim();
 
-  if (!url) {
-    setRepoError("Enter a public GitHub repository URL.");
-    return;
+    if (loadingProjects || loading || scanning || analyzing || repoScanning) return;
+
+    if (!url) {
+      setRepoError("Enter a public GitHub repository URL.");
+      return;
+    }
+
+    setRepoScanning(true);
+    setRepoError("");
+    setError("");
+    setImpactError("");
+    try {
+      const response = await fetch(`${API_BASE}/github-import`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          repositoryUrl: url,
+        }),
+      });
+
+      const result = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        throw new Error(
+          result?.message ||
+            result?.error ||
+            `Repository import failed (${response.status}).`
+        );
+      }
+
+      if (
+        !result ||
+        typeof result.projectId !== "number" ||
+        typeof result.projectName !== "string"
+      ) {
+        throw new Error(
+          "The backend did not return a valid project ID."
+        );
+      }
+
+      setProjects((current) => [
+        { id: result.projectId, projectName: result.projectName },
+        ...current.filter((project) => project.id !== result.projectId),
+      ]);
+      changeProject(result.projectId);
+      setRepoUrl("");
+    } catch (err) {
+      setRepoError(
+        err instanceof Error
+          ? err.message
+          : "GitHub import failed."
+      );
+    } finally {
+      setRepoScanning(false);
+    }
   }
 
-  setRepoScanning(true);
-  setRepoError("");
-  setError("");
-  setImpactError("");
-  setSelectedClass("");
-  setImpactedClasses([]);
-  setAnalysisComplete(false);
 
-  try {
-    const response = await fetch(`${API_BASE}/github-import`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        repositoryUrl: url,
-      }),
-    });
-
-    const result = await response.json().catch(() => null);
-
-    if (!response.ok) {
-      throw new Error(
-        result?.message ||
-          result?.error ||
-          `Repository import failed (${response.status}).`
-      );
-    }
-
-    if (
-      !result ||
-      typeof result.projectId !== "number"
-    ) {
-      throw new Error(
-        "The backend did not return a valid project ID."
-      );
-    }
-
+  function changeProject(id: number) {
+    if (id === activeProjectId) return;
+    setSelectedClass("");
+    setImpactedClasses([]);
+    setAnalysisComplete(false);
+    setImpactError("");
+    setNodes([]);
+    setEdges([]);
+    setFocusRoot(null);
+    setInspectedId(null);
+    setBranchLimits(new Map());
+    setNodeSearchQuery("");
+    setSummary(initialSummary);
     setLoading(true);
-    setActiveProjectId(result.projectId);
-    setRepoUrl("");
-  } catch (err) {
-    setRepoError(
-      err instanceof Error
-        ? err.message
-        : "GitHub import failed."
-    );
-  } finally {
-    setRepoScanning(false);
+    setActiveProjectId(id);
   }
-}
 
-
-  function handleClassChange(value: string) {
+  function handleClassChange(value: string, refocus = true) {
+    if (analyzing || scanning || repoScanning || loading) return;
     setSelectedClass(value);
+    setInspectedId(value || null);
+    if (refocus) {
+      setFocusRoot(value || null);
+      setBranchLimits(new Map());
+      setViewMode("graph");
+    }
     setImpactedClasses([]);
     setImpactError("");
     setAnalysisComplete(false);
 
-    setNodes((current) => applyHighlights(current, value, []));
   }
 
   useEffect(() => {
-    void loadGraph();
+    const controller = new AbortController();
+    void Promise.resolve().then(() => {
+      if (!controller.signal.aborted) return loadGraph(controller.signal);
+    });
+    return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enhancedUiMode, activeProjectId]);
 
+  const busy = loadingProjects || loading || scanning || analyzing || repoScanning;
+
+  const nodeById = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
+  const index = useMemo(() => buildDependencyIndex(nodeById.keys(), edges), [nodeById, edges]);
+  const rootId = focusRoot && nodeById.has(focusRoot) ? focusRoot : nodes[0]?.id ?? null;
+  const neighborhood = useMemo(
+    () => visibleNeighborhood(index, rootId, branchLimits),
+    [index, rootId, branchLimits],
+  );
+  const positioned = useMemo(() => layoutGraph(
+    neighborhood.nodeIds.flatMap((id) => {
+      const node = nodeById.get(id);
+      return node ? [node] : [];
+    }),
+    neighborhood.edges,
+  ), [neighborhood, nodeById]);
+  const visibleNodes = useMemo(
+    () => applyHighlights(positioned, selectedClass, analysisComplete ? impactedClasses : []),
+    [analysisComplete, applyHighlights, impactedClasses, positioned, selectedClass],
+  );
+
+  const visibleIds = useMemo(() => new Set(neighborhood.nodeIds), [neighborhood]);
+  const inspector = inspectedId && visibleIds.has(inspectedId) ? inspectedId : rootId;
+  const inspectedNode = inspector ? nodeById.get(inspector) : undefined;
+
+  function setBranch(direction: Direction, action: "toggle" | "more") {
+    if (!inspector) return;
+    const key = branchKey(inspector, direction);
+    setBranchLimits((current) => {
+      const next = new Map(current);
+      const shown = current.get(key) ?? 0;
+      if (action === "toggle" && shown > 0) next.delete(key);
+      else next.set(key, shown + BRANCH_PAGE_SIZE);
+      return next;
+    });
+  }
+
   const filteredNodes = useMemo(() => {
-    if (!nodeSearchQuery) return nodes;
-    return nodes.filter(
-      (n) =>
-        n.id.toLowerCase().includes(nodeSearchQuery.toLowerCase()) ||
-        String(n.data.label).toLowerCase().includes(nodeSearchQuery.toLowerCase())
+    const search = nodeSearchQuery.trim().toLowerCase();
+    return nodes.filter((node) =>
+      node.id.toLowerCase().includes(search) ||
+      node.data.label.toLowerCase().includes(search)
     );
   }, [nodes, nodeSearchQuery]);
+  const searchOptions = useMemo(() => {
+    const options = filteredNodes.slice(0, 100);
+    const selected = nodeById.get(selectedClass);
+    if (selected && !options.some((node) => node.id === selectedClass)) options.unshift(selected);
+    return options;
+  }, [filteredNodes, nodeById, selectedClass]);
 
   return (
     <main className="min-h-screen bg-slate-950 font-sans text-slate-100 antialiasedSelection">
@@ -605,6 +714,7 @@ async function importGitHubRepository() {
         <div className="flex items-center gap-3">
           <button
             onClick={() => setEnhancedUiMode(!enhancedUiMode)}
+            disabled={busy}
             className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-all ${
               enhancedUiMode
                 ? "border-cyan-500/50 bg-cyan-950/40 text-cyan-300"
@@ -617,7 +727,7 @@ async function importGitHubRepository() {
 
           <button
             onClick={rescan}
-            disabled={scanning || loading}
+            disabled={busy || !API}
             className="flex items-center gap-2 rounded-lg border border-cyan-500/40 bg-cyan-600/20 px-4 py-2 text-xs font-semibold text-cyan-200 transition-all hover:border-cyan-400 hover:bg-cyan-600/30 hover:shadow-[0_0_15px_rgba(6,182,212,0.3)] disabled:opacity-50"
           >
             <span className={scanning ? "animate-spin" : ""}>↻</span>
@@ -668,12 +778,29 @@ async function importGitHubRepository() {
     <button
       type="button"
       onClick={() => void importGitHubRepository()}
-      disabled={repoScanning || !repoUrl.trim()}
+      disabled={busy || !repoUrl.trim()}
       className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-sm font-semibold text-emerald-300 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
     >
       {repoScanning ? "Importing..." : "Import Repository"}
     </button>
   </div>
+  {projects.length > 0 && (
+    <label className="mt-4 flex flex-wrap items-center gap-3 text-sm text-slate-200">
+      Saved project
+      <select
+        className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
+        value={activeProjectId ?? ""}
+        disabled={busy}
+        onChange={(event) => changeProject(Number(event.target.value))}
+      >
+        {projects.map((project) => (
+          <option key={project.id} value={project.id}>
+            {project.projectName} (#{project.id})
+          </option>
+        ))}
+      </select>
+    </label>
+  )}
 </section>
 
       {/* STATS HUD DASHBOARD */}
@@ -783,6 +910,7 @@ async function importGitHubRepository() {
             <div className="w-full sm:w-64">
               <input
                 type="text"
+                aria-label="Search classes"
                 placeholder="Filter class options..."
                 value={nodeSearchQuery}
                 onChange={(e) => setNodeSearchQuery(e.target.value)}
@@ -793,21 +921,26 @@ async function importGitHubRepository() {
 
           <div className="mt-4 flex flex-col gap-3 sm:flex-row">
             <select
+              aria-label="Focus or analyze a class"
+              disabled={busy}
               value={selectedClass}
               onChange={(e) => handleClassChange(e.target.value)}
               className="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 p-3 font-mono text-xs text-white focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
             >
               <option value="">Select target class for impact assessment...</option>
-              {filteredNodes.map((node) => (
+              {searchOptions.map((node) => (
                 <option key={node.id} value={node.id}>
                   {String(node.data.label)} ({node.id})
                 </option>
               ))}
             </select>
+            {filteredNodes.length > 100 && (
+              <p className="self-center text-xs text-slate-400">Showing up to 100 matches. Narrow your search.</p>
+            )}
 
             <button
               onClick={analyzeImpact}
-              disabled={!selectedClass || analyzing || loading}
+              disabled={!selectedClass || busy}
               className="rounded-xl border border-amber-500/50 bg-amber-600/20 px-6 py-3 text-xs font-bold text-amber-200 transition-all hover:bg-amber-600/30 hover:shadow-[0_0_20px_rgba(245,158,11,0.3)] disabled:opacity-40"
             >
               {analyzing ? "Simulating Impact..." : "Analyze Impact"}
@@ -962,13 +1095,89 @@ async function importGitHubRepository() {
             </div>
           ) : error ? (
             <div className="p-6 text-xs text-rose-300">{error}</div>
+          ) : nodes.length === 0 ? (
+            <div className="p-6 text-sm text-slate-400">
+              {API
+                ? "No Java classes in the saved graph. Rescan this project to try again."
+                : "Import a public Java repository to build your first dependency graph."}
+            </div>
           ) : viewMode === "graph" ? (
-            <div className="h-[650px] w-full">
+            <div>
+              <div className="space-y-3 border-b border-slate-800 px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+                  <p aria-live="polite">
+                    Showing {visibleNodes.length.toLocaleString()} of {nodes.length.toLocaleString()} classes
+                  </p>
+                  <button
+                    type="button"
+                    className="rounded border border-slate-600 px-2 py-1 text-slate-100 hover:border-cyan-400 disabled:opacity-50"
+                    disabled={branchLimits.size === 0}
+                    onClick={() => { setBranchLimits(new Map()); setInspectedId(rootId); }}
+                  >
+                    Collapse all branches
+                  </button>
+                </div>
+                {inspector && inspectedNode && (
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs text-slate-400">Inspecting</p>
+                      <p className="break-all text-sm font-semibold text-white" title={inspector}>{inspector}</p>
+                      {inspectedNode.data.filePath && (
+                        <p className="max-w-96 truncate text-xs text-slate-400" title={inspectedNode.data.filePath}>
+                          {inspectedNode.data.filePath}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {(["dependencies", "dependents"] as const).map((direction) => {
+                        const total = index[direction].get(inspector)?.length ?? 0;
+                        const limit = branchLimits.get(branchKey(inspector, direction)) ?? 0;
+                        const label = direction === "dependencies" ? "Dependencies" : "Dependents";
+                        return (
+                          <div key={direction} className="flex gap-1">
+                            <button
+                              type="button"
+                              aria-expanded={limit > 0}
+                              disabled={total === 0}
+                              onClick={() => setBranch(direction, "toggle")}
+                              className="rounded border border-cyan-600/50 bg-cyan-950/60 px-2.5 py-1.5 text-xs text-cyan-100 hover:border-cyan-400 disabled:opacity-50"
+                            >
+                              {limit > 0 ? "Collapse" : "Expand"} {label} ({total})
+                            </button>
+                            {limit > 0 && limit < total && (
+                              <button
+                                type="button"
+                                onClick={() => setBranch(direction, "more")}
+                                className="rounded border border-slate-600 px-2.5 py-1.5 text-xs text-slate-100 hover:border-cyan-400"
+                              >
+                                More {label.toLowerCase()} ({total - limit})
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                      {inspector !== rootId && (
+                        <button
+                          type="button"
+                          onClick={() => { setFocusRoot(inspector); setBranchLimits(new Map()); }}
+                          className="rounded border border-slate-600 px-2.5 py-1.5 text-xs text-slate-100 hover:border-cyan-400"
+                        >
+                          Focus inspected class
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div className="h-[650px] w-full">
               <ReactFlow
-                nodes={nodes}
-                edges={edges}
+                key={`${activeProjectId}-${rootId}`}
+                nodes={visibleNodes}
+                edges={neighborhood.edges}
                 nodeTypes={nodeTypes}
-                onNodeClick={(_, node) => handleClassChange(node.id)}
+                onNodeClick={(_, node) => handleClassChange(node.id, false)}
+                nodesConnectable={false}
+                nodesDraggable={false}
                 fitView
                 minZoom={0.1}
                 className="bg-slate-950"
@@ -977,6 +1186,7 @@ async function importGitHubRepository() {
                 <Controls className="!border-slate-800 !bg-slate-900 !fill-slate-200 !text-slate-200 shadow-lg [&>button]:!border-b-slate-800 [&>button]:!bg-slate-900 [&>button]:!fill-slate-200 [&>button:hover]:!bg-slate-800" />
                 <FitViewButton />
               </ReactFlow>
+              </div>
             </div>
           ) : (
             <div className="space-y-4 p-6">
