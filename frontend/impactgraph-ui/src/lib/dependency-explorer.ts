@@ -71,3 +71,29 @@ export function visibleNeighborhood<E extends ExplorerEdge>(
 
   return { nodeIds: queue, edges: [...seenEdges.values()] };
 }
+
+export function traceDependents<E extends ExplorerEdge>(index: ReturnType<typeof buildDependencyIndex<E>>, target: string) {
+  const hops = new Map<string, number>([[target, 0]]);
+  const towardTarget = new Map<string, string>();
+  const queue = [target];
+  for (let i = 0; i < queue.length; i++) {
+    const current = queue[i];
+    for (const { peer } of index.dependents.get(current) ?? []) {
+      if (hops.has(peer)) continue;
+      hops.set(peer, hops.get(current)! + 1);
+      towardTarget.set(peer, current);
+      queue.push(peer);
+    }
+  }
+  return { hops, towardTarget };
+}
+
+export function dependencyPath(towardTarget: ReadonlyMap<string, string>, from: string) {
+  const path = [from];
+  let next = towardTarget.get(from);
+  while (next !== undefined) {
+    path.push(next);
+    next = towardTarget.get(next);
+  }
+  return path;
+}

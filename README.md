@@ -49,7 +49,7 @@ Reload the dashboard and select **Shop Demo**. It should show four classes and t
 
 ## Explore the dependency map
 
-Use **Find a class to focus** to choose the starting card. On any card, **Uses** shows its dependencies and **Used by** shows its dependents. Toggle either direction independently, or use **More** to page through neighbors. Click a card to select the impact target, then choose **Analyze**. **Focus** starts a new graph from the selection. **Collapse all branches** returns to the current focus. The canvas adjusts when its layout changes, and its zoom and fit controls are in the lower left. The Impact List shows all analysis results, including classes outside the visible graph.
+Open **Architecture overview** to find a class or review its incoming dependencies. Select a class to focus the **Dependency explorer**. Expand **Uses** or **Used by** on a card and use its inspector to analyze a change. **Change impact** lists the classes returned by the backend and explains direct and indirect results with dependency paths. **Repositories** lets you switch projects or import public GitHub Java source.
 
 See the [project audit and prioritized backlog](docs/project-audit.md) for the remaining academic milestones.
 

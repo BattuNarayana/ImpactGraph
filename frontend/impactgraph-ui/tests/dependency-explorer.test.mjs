@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildDependencyIndex, branchKey, visibleNeighborhood, BRANCH_PAGE_SIZE,
+  traceDependents, dependencyPath, buildDependencyIndex, branchKey, visibleNeighborhood, BRANCH_PAGE_SIZE,
 } from '../src/lib/dependency-explorer.ts';
 
 const e = (source, target) => ({ id: source + '>' + target, source, target });
@@ -45,4 +45,13 @@ test('limits initial rendering and pages high-degree nodes independently', () =>
   assert.equal(visibleNeighborhood(large, 'root', branch).nodeIds.length, 13);
   branch.set(branchKey('root', 'dependencies'), 24);
   assert.equal(visibleNeighborhood(large, 'root', branch).nodeIds.length, 25);
+});
+
+test('traces shortest dependency paths through shared classes and cycles', () => {
+  const { hops, towardTarget } = traceDependents(index, 'D');
+  assert.equal(hops.get('B'), 1);
+  assert.equal(hops.get('A'), 2);
+  assert.equal(hops.get('D'), 0);
+  assert.equal(hops.has('X'), false);
+  assert.deepEqual(dependencyPath(towardTarget, 'E'), ['E','A','B','D']);
 });
