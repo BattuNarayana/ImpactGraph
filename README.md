@@ -5,28 +5,20 @@ ImpactGraph scans Java source, builds a class dependency graph, and shows which 
 **Team:** B Narayana, S Karthik Goud, R Suhas
 **Guide:** Mr. C. V. Ajay Kumar
 
-## Run locally
+## Run locally on Windows
 
-Prerequisites: JDK 21, PostgreSQL, Git, and Node.js 22 or newer. Create an empty PostgreSQL database called `impactgraph`. The backend creates its tables on startup. Set the real PostgreSQL password in your terminal, not in the repository.
-
-Backend (PowerShell):
+Use a JDK 21 or later, Node 22, Git, and the existing local PostgreSQL database with the ImpactGraph schema. Run `npm.cmd ci` in `frontend/impactgraph-ui` once if dependencies are missing. From the repository root in PowerShell run
 
 ```powershell
-cd backend
-$env:DB_USERNAME = "postgres"
-$env:DB_PASSWORD = Read-Host "PostgreSQL password" -MaskInput
-.\mvnw.cmd spring-boot:run
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\start-impactgraph.ps1
 ```
 
-On macOS or Linux, export `DB_USERNAME` and `DB_PASSWORD`, then run `bash mvnw spring-boot:run` from `backend`. Set `DB_URL` only if using a different PostgreSQL host, port, or database.
+This command sets the execution policy only for that process. The launcher checks ports and PostgreSQL, packages the backend with the Maven wrapper, prompts privately for the database password if DB_PASSWORD is absent, and validates the existing schema without changing it. It checks both [health](http://localhost:8080/api/health) and saved projects before starting Next.js. Open [ImpactGraph](http://localhost:3000) and keep the terminal open. The first build may take several minutes. No imported repository is built.
 
-Frontend (a second terminal, starting at the repository root):
-
-```sh
-cd frontend/impactgraph-ui
-npm ci
-npm run dev
-```
+- Defaults are DB_USERNAME=postgres and DB_URL=jdbc:postgresql://localhost:5432/impactgraph. Set these in the current PowerShell session before launching if needed. Never put passwords in commands, files or source control. A terminal-only password does not survive closing that terminal.
+- Press **Ctrl+C** in the launcher terminal once requests finish to stop the processes it launched. PostgreSQL stays running. To restart, repeat the command. Add `-CheckStartup` to check readiness then immediately shut down the launched processes.
+- If your ImpactGraph dev frontend is already running on 3000, append `-ReuseFrontend`. Stop that frontend separately in its original terminal. If 8080 is occupied, check the health link and use the existing instance or close its original terminal before restarting. Never stop an unknown listener.
+- If startup fails, check `Get-Service *postgres*`, verify the database name and credentials locally, and confirm the schema exists. This launcher does not bootstrap an empty database. A refused connection to 8080 means the browser cannot reach Spring. An HTTP 503 with DATABASE_UNAVAILABLE means Spring could not validate a database connection. Check NEXT_PUBLIC_API_URL and any frontend environment overrides if the browser uses a different URL. After restoring connectivity use **Retry connection** in Repositories. Check the saved list before retrying an interrupted import.
 
 Open [http://localhost:3000](http://localhost:3000). Import a public GitHub repository that contains Java source or select a previously saved project. Do not expose the local demo backend publicly.
 

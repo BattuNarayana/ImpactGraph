@@ -40,6 +40,22 @@ class BackendApplicationTests {
     private final HttpClient client = HttpClient.newHttpClient();
 
     @Test
+    void healthChecksTheDatabase() throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/health"))
+                .header("Origin", "http://localhost:3000").GET().build();
+        var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(response.body()).get("success").asBoolean()).isTrue();
+        var database = org.mockito.Mockito.mock(javax.sql.DataSource.class);
+        org.mockito.Mockito.when(database.getConnection()).thenThrow(new java.sql.SQLException("details"));
+        var controller = new com.impactgraph.backend.controller.HealthController(
+                new com.impactgraph.backend.service.HealthService(), database);
+        var failure = controller.health();
+        assertThat(failure.getStatusCode().value()).isEqualTo(503);
+        assertThat(failure.getBody().getMessage()).isEqualTo("DATABASE_UNAVAILABLE");
+    }
+
+    @Test
     void createsScansPersistsAndAnalyzesAProject(@TempDir Path source) throws Exception {
         Files.writeString(source.resolve("Orders.java"),
                 "package shop; class Orders { Payments payments; }");

@@ -29,6 +29,20 @@ import {
 } from "@/lib/dependency-explorer";
 
 const API_BASE = `${(process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080").replace(/\/+$/, "")}/api/projects`;
+const BACKEND = API_BASE.slice(0, -"/api/projects".length);
+
+async function connectionFailure() {
+  try {
+    const response = await fetch(BACKEND + "/api/health", {
+      cache: "no-store", signal: AbortSignal.timeout(8000),
+    });
+    const status = await response.json();
+    if (response.status === 503 && status.message === "DATABASE_UNAVAILABLE")
+      return "The backend cannot connect to its database. Check PostgreSQL and retry.";
+    if (response.ok && status.success) return "";
+  } catch { /* Health could not be verified. */ }
+  return "Backend unavailable at " + BACKEND + ". Check the startup terminal and retry.";
+}
 
 type ProjectOption = { id: number; projectName: string; projectPath?: string; language?: string; status?: string };
 
@@ -232,33 +246,41 @@ export default function Home() {
   const [projects, setProjects] = useState<ProjectOption[]>([]);
   const [activeProjectId, setActiveProjectId] = useState<number | null>(null);
   const [loadingProjects, setLoadingProjects] = useState(true);
+  const [listError, setListError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const API = activeProjectId === null ? null : `${API_BASE}/${activeProjectId}`;
 
   useEffect(() => {
     const controller = new AbortController();
     async function loadProjects() {
+      const timer = setTimeout(() => controller.abort("timeout"), 15000);
       try {
         const response = await fetch(API_BASE, { signal: controller.signal });
         if (!response.ok) throw new Error(`Could not load projects (${response.status}).`);
         const saved: ProjectOption[] = await response.json();
         if (controller.signal.aborted) return;
         const ordered = [...saved].sort((a, b) => b.id - a.id);
+        setListError("");
+        if (attempt === 0) setLoading(ordered.length > 0);
         setProjects(ordered);
-        setActiveProjectId(ordered[0]?.id ?? null);
-        setLoading(ordered.length > 0);
-      } catch (err) {
-        if (!controller.signal.aborted) {
-          setError(err instanceof Error ? err.message : "Could not load projects.");
+        setActiveProjectId(current => ordered.some(p => p.id === current) ? current : ordered[0]?.id ?? null);
+      } catch {
+        if (controller.signal.aborted && controller.signal.reason !== "timeout") return;
+        const reason = await connectionFailure();
+        if (!disposed) {
+          setListError(reason || "Repository retrieval failed. The backend is reachable but the list could not be loaded.");
           setLoading(false);
         }
       } finally {
-        if (!controller.signal.aborted) setLoadingProjects(false);
+        clearTimeout(timer);
+        if (!disposed) setLoadingProjects(false);
       }
     }
 
+    let disposed = false;
     void loadProjects();
-    return () => controller.abort();
-  }, []);
+    return () => { disposed = true; controller.abort(); };
+  }, [attempt]);
 
   const applyHighlights = useCallback(
     (
@@ -480,11 +502,11 @@ export default function Home() {
       changeProject(result.projectId);
       setRepoUrl("");
     } catch (err) {
-      setRepoError(
-        err instanceof Error
-          ? err.message
-          : "GitHub import failed."
-      );
+      const reason = await connectionFailure();
+      if (reason) setListError(reason);
+      const detail = err instanceof TypeError ? "Check saved repositories before trying again." :
+        err instanceof Error ? err.message : "Check the GitHub URL.";
+      setRepoError("Repository import failed. " + detail);
     } finally {
       setRepoScanning(false);
     }
@@ -624,12 +646,21 @@ export default function Home() {
     } }} /></label>;
   const searchResults = nodeSearchQuery.trim() && <div className="matches">{matches.length ? matches.slice(0, 20).map(id => <button key={id} disabled={busy} onClick={() => focus(id)}>{id}</button>) : <p>No matching classes.</p>}</div>;
   const activity = loadingProjects ? "Loading repositories…" : repoScanning ? "Importing and scanning Java source…" : scanning ? "Rebuilding the dependency graph…" : loading ? "Loading architecture…" : analyzing ? "Tracing affected classes…" : "";
+  const connection = listError ? <div className="notice error" role="alert">
+    {listError} {projects.length > 0 && "Showing previously loaded repositories."}
+    <button disabled={busy} onClick={() => {
+      setLoadingProjects(true);
+      setRepoError("");
+      setAttempt(n => n + 1);
+    }}>Retry connection</button>
+  </div> : null;
   if (view === "dashboard" || view === "guide" || view === "about" || view === "docs") {
     return <Workspace view={view} navigate={setView} collapsed={compact} toggle={() => setCompact(!compact)}
       project={view === "docs" ? "Resources" : "General"}>
       <div className="surface" key={view}>
+        {view === "dashboard" && connection}
         <Welcome view={view} navigate={setView} projects={projects} current={project} summary={summary}
-          history={history} ready={!loading && !loadingProjects && !error} busy={busy}
+          history={history} ready={!listError && !loading && !loadingProjects && !error} busy={busy}
           open={(id, destination) => {changeProject(id); setView(destination);}} />
         {error && view === "dashboard" && <p className="notice error" role="alert">{error} <button onClick={() => window.location.reload()}>Retry</button></p>}
       </div>
@@ -642,19 +673,20 @@ export default function Home() {
       <div className="page-heading"><div><h1>{title}</h1><p>{descriptions[view]}</p></div>
         {view !== "repositories" && project && <button className="secondary" disabled={busy} onClick={rescan}>Rescan project</button>}
       </div>
+      {connection}
       {activity && <p className="notice" role="status">{activity}</p>}
       {error && <div className="notice error" role="alert">{error} <button disabled={busy} onClick={() => API ? void loadGraph() : window.location.reload()}>Retry</button></div>}
       {view === "repositories" ? <>
         <form className="panel import" onSubmit={e => { e.preventDefault(); void importGitHubRepository(); }}>
-          <label htmlFor="repo-url">Import from GitHub</label><div className="form-row"><input id="repo-url" type="url" required placeholder="https://github.com/owner/repository" value={repoUrl} onChange={e => setRepoUrl(e.target.value)} /><button className="primary" disabled={busy}>Import repository</button></div>
+          <label htmlFor="repo-url">Import from GitHub</label><div className="form-row"><input id="repo-url" type="url" required placeholder="https://github.com/owner/repository" value={repoUrl} onChange={e => setRepoUrl(e.target.value)} /><button className="primary" disabled={busy || !!listError}>Import repository</button></div>
           {repoError && <p role="alert" className="error">{repoError}</p>}
         </form>
-        <section className="panel"><div className="bar"><h2>Saved repositories</h2><input aria-label="Filter repositories" placeholder="Filter repositories" value={repoFilter} onChange={e => setRepoFilter(e.target.value)} /></div>
+        <section className="panel"><div className="bar"><h2>Saved repositories</h2><span role="status">{loadingProjects ? "Connecting…" : listError ? "List unavailable" : "Repositories loaded"}</span><input aria-label="Filter repositories" placeholder="Filter repositories" value={repoFilter} onChange={e => setRepoFilter(e.target.value)} /></div>
           {visibleProjects.map(p => <button className="row" key={p.id} disabled={busy} onClick={() => { changeProject(p.id); setView("overview"); }}><Icon name="repositories" /><strong>{p.projectName}{p.language && <small className="repo-meta">{p.language}{p.status ? " · "+p.status.toLowerCase() : ""}</small>}</strong><span>{p.id === activeProjectId ? "Current project" : "Open project"}</span><Icon name="arrow" /></button>)}
-          {!visibleProjects.length && !loadingProjects && <p className="empty">{projects.length ? "No repositories match this filter." : "Import your first repository to start exploring."}</p>}
+          {!visibleProjects.length && !listError && !loadingProjects && <p className="empty">{projects.length ? "No repositories match this filter." : "Import your first repository to start exploring."}</p>}
         </section>
         <p className="tagline">Understand dependencies. Anticipate impact. Engineer with confidence.</p>
-      </> : !project ? !activity && !error && <div className="panel empty"><h2>Start with a repository</h2><p>Import Java source to build its dependency graph.</p><button className="primary" onClick={() => setView("repositories")}>Open repositories</button></div> :
+      </> : !project ? !listError && !activity && !error && <div className="panel empty"><h2>Start with a repository</h2><p>Import Java source to build its dependency graph.</p><button className="primary" onClick={() => setView("repositories")}>Open repositories</button></div> :
         (loading || loadingProjects || (error && !nodes.length)) ? null : view === "overview" ? <>
           <section className="metrics"><Metric label="Java classes" value={summary.totalClasses} /><Metric label="Dependencies" value={summary.totalDependencies} /><Metric label="Classes with dependents" value={index.dependents.size} /></section>
           <div className="overview-grid"><section className="panel"><div className="bar"><h2>Class directory</h2><span>{matches.length.toLocaleString()} classes</span></div><div className="search-wrap">{search}</div>
