@@ -71,7 +71,13 @@ public final class ArchitectureScanner {
                             props.forEach((k,v) -> config.put(k.toString(), v.toString()));
                         } else {
                             var yaml = new Yaml(new SafeConstructor(new LoaderOptions()));
-                            flatten("",yaml.load(Files.readString(file)),config);
+                            var documents = yaml.loadAll(Files.readString(file)).iterator();
+                            var defaults = new TreeMap<String,String>();
+                            if (documents.hasNext()) flatten("",documents.next(),defaults);
+                            if (defaults.containsKey("spring.config.activate.on-profile")) {
+                                warnings.add("Profile-dependent configuration: "+path);
+                            } else config.putAll(defaults);
+                            if (documents.hasNext()) warnings.add("Only base YAML document used: "+path);
                         }
                         evidence.add(path);
 
@@ -93,7 +99,7 @@ public final class ArchitectureScanner {
             boolean service = boots.size()==1 && name.matches("[a-zA-Z0-9_.-]+");
             if (!config.containsKey("spring.application.name")) evidence.add("Identity inferred from directory");
             if (!service) warnings.add(directory+" — library or uncertain module ("+boots.size()+" entry points)");
-            modules.add(new Module(name,directory,service,evidence,units.stream()
+            modules.add(new Module(service ? name : dir.getFileName().toString(),directory,service,evidence,units.stream()
                     .map(u -> u.declaration.getFullyQualifiedName().orElse(u.declaration.getNameAsString())).sorted().toList()));
             if (service) {
                 for (Unit unit : units) inspect(name,unit,config);
@@ -128,11 +134,13 @@ public final class ArchitectureScanner {
         if (name==null || !lines.stream().anyMatch(l -> l.trim().equals("gateway:"))) return;
         for (int i=0;i<lines.size();i++) {
             String line=lines.get(i).trim();
+            if (line.equals("---")) break;
             if (!line.matches("uri: +lb://[\\w.-]+")) continue;
             String provider=line.substring(line.indexOf("//")+2);
             String path="",verb="";
             for(int j=i+1;j<lines.size() && !lines.get(j).contains("- id:");j++) {
                 String predicate=lines.get(j).trim();
+                if (predicate.equals("---")) break;
                 if (predicate.startsWith("- Path=")) path=predicate.substring(7);
                 if (predicate.startsWith("- Method=")) verb=predicate.substring(9);
                 if (predicate.contains("filters:")) { path=""; break; }

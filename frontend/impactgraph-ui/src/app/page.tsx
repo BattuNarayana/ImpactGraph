@@ -21,6 +21,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { Workspace, views, Metric, Icon, type View } from "./workspace";
 import { Welcome, type Analysis } from "./welcome";
+import { Architecture } from "./architecture";
 import dagre from "@dagrejs/dagre";
 import {
   traceDependents, dependencyPath, BRANCH_PAGE_SIZE, branchKey, buildDependencyIndex, visibleNeighborhood,
@@ -661,6 +662,7 @@ export default function Home() {
             {!matches.length && <p className="empty">No classes match this view.</p>}{matches.length > 50 && <p className="empty">Showing the first 50. Search to narrow the directory.</p>}
           </section><section className="panel insight"><Icon name="explorer" /><h2>Most depended on</h2>{directory.length && index.dependents.size ? <><h3>{nodeById.get(directory[0])?.data.label}</h3><p>{index.dependents.get(directory[0])?.length} {index.dependents.get(directory[0])?.length === 1 ? "class directly uses" : "classes directly use"} this class. Explore its incoming branches to review those relationships.</p><button className="secondary" onClick={() => focus(directory[0])}>Explore class <Icon name="arrow" /></button></> : <p>No incoming dependencies in the saved graph.</p>}</section></div>
         </> : view === "explorer" ? <>
+          {API && <Architecture key={API} api={API} classes={index.nodes} edges={edges} focus={focus} />}
           <div className="explore-grid"><section className="panel map"><div className="bar"><h2><Icon name="explorer" /> Dependency map</h2><span>{visibleNodes.length} of {nodes.length} visible</span></div>
             <div className="tools"><div className="finder">{search}{searchResults}</div><button className="secondary" disabled={!branchLimits.size} onClick={() => {setBranchLimits(new Map());setInspectedId(rootId);}}>Collapse all branches</button></div>
             <div className="canvas">{nodes.length ? <ReactFlow key={activeProjectId + "-" + rootId} nodes={visibleNodes} edges={neighborhood.edges} nodeTypes={nodeTypes} onNodeClick={(_, node) => {if (node.id !== selectedClass) handleClassChange(node.id, false);}} nodesConnectable={false} nodesDraggable={false} minZoom={0.1}>

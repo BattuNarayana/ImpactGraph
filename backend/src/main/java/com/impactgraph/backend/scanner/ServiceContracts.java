@@ -14,7 +14,7 @@ public final class ServiceContracts {
 
     public static Match match(Call call, List<Endpoint> endpoints) {
         Route route = call.destination();
-        if (route.service().isBlank() || route.verb().isBlank() || !route.path().startsWith("/")
+        if (route.service().isBlank() || !route.verb().matches("GET|POST|PATCH|PUT|DELETE|HEAD|OPTIONS") || !route.path().startsWith("/")
                 || route.path().matches(".*[{}*$?].*")) {
             return new Match(call, Resolution.UNRESOLVED, List.of());
         }

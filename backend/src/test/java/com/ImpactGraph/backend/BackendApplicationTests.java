@@ -130,6 +130,43 @@ class BackendApplicationTests {
         assertThat(report.get("clients").get(1).get("match").get("resolution").asText()).isEqualTo("UNIQUE_LITERAL");
     }
 
+    @Test
+    void readsBaseYamlAndLiteralHttpClients(@TempDir Path root) throws Exception {
+        Path module = Files.createDirectories(root.resolve("clients/src/main/java"));
+        Files.writeString(module.resolve("Client.java"), """
+                package client;
+                @SpringBootApplication class Client {
+                    public static void main(String[] args) {}
+                    void send() {
+                        restTemplate.getForObject("http://payments/state", String.class);
+                        webClient.post().uri("https://payments/charge");
+                        restTemplate.getForObject(dynamic, String.class);
+                    }
+                }
+                """);
+        Path resources = Files.createDirectories(root.resolve("clients/src/main/resources"));
+        Files.writeString(resources.resolve("application.yml"), """
+                spring:
+                  application:
+                    name: consumers
+                ---
+                spring.application.name: ignored
+                """);
+        Path provider = Files.createDirectories(root.resolve("payments/src/main/java"));
+        Files.writeString(provider.resolve("Api.java"), """
+                package payments;
+                @SpringBootApplication @RestController class Api {
+                    public static void main(String[] args) {}
+                    @GetMapping("/state") String state() {return "";}
+                    @PostMapping("/charge") void charge() {}
+                }
+                """);
+        var report = com.impactgraph.backend.scanner.ArchitectureScanner.scan(root);
+        assertThat(report.modules().get(0).name()).isEqualTo("consumers");
+        assertThat(report.clients()).extracting(c -> c.match().resolution())
+                .containsExactly(Resolution.UNIQUE_LITERAL, Resolution.UNIQUE_LITERAL, Resolution.UNRESOLVED);
+    }
+
     private JsonNode send(String method, String path, String body, int status) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(
                         URI.create("http://localhost:" + port + "/api/projects" + path))
