@@ -217,6 +217,7 @@ export default function Home() {
   const [repoError, setRepoError] = useState("");
 
   const [selectedClass, setSelectedClass] = useState("");
+  const [serverTrace, setServerTrace] = useState<ReturnType<typeof traceDependents> | null>(null);
   const [impactedClasses, setImpactedClasses] = useState<string[]>([]);
   const [analyzing, setAnalyzing] = useState(false);
   const [impactError, setImpactError] = useState("");
@@ -384,9 +385,10 @@ export default function Home() {
     setAnalysisComplete(false);
 
     try {
-      const response = await fetch(
-        `${API}/impact?className=${encodeURIComponent(target)}`
-      );
+      const query = "?className=" + encodeURIComponent(target);
+      let response = await fetch(API + "/impact/details" + query);
+      const legacy = response.status === 404;
+      if (legacy) response = await fetch(API + "/impact" + query);
 
       if (!response.ok) {
         throw new Error(`Impact analysis failed (${response.status}).`);
@@ -395,6 +397,22 @@ export default function Home() {
       const data: unknown = await response.json();
       const impacted = normalizeImpacted(data);
 
+      if (legacy) {
+        setServerTrace(null);
+      } else {
+        if (!Array.isArray(data)) throw new Error("Invalid impact details.");
+        const hops = new Map([[target, 0]]);
+        const towardTarget = new Map<string, string>();
+        for (const { className, nextHop, distance, classification } of data) {
+          if (hops.has(className) || !Number.isInteger(distance) || hops.get(nextHop) !== distance - 1 ||
+              classification !== (distance === 1 ? "DIRECT" : "INDIRECT")) {
+            throw new Error("Inconsistent impact paths. Rescan and try again.");
+          }
+          hops.set(className, distance);
+          towardTarget.set(className, nextHop);
+        }
+        setServerTrace({ hops, towardTarget });
+      }
       setImpactedClasses(impacted);
       setAnalysisComplete(true);
       if (project) setHistory(previous => [{project:project.projectName,target,count:impacted.length}, ...previous].slice(0,4));
@@ -529,7 +547,7 @@ export default function Home() {
     }),
     neighborhood.edges,
   ), [neighborhood, nodeById]);
-  const trace = useMemo(() => traceDependents(index, selectedClass), [index, selectedClass]);
+  const trace = useMemo(() => analysisComplete && serverTrace ? serverTrace : traceDependents(index, selectedClass), [analysisComplete, serverTrace, index, selectedClass]);
   const visibleNodes = useMemo(
     () => applyHighlights(positioned, selectedClass, analysisComplete ? impactedClasses : []).map((node) => ({
       ...node, data: { ...node.data, root: node.id === rootId, distance: node.data.isImpacted ? trace.hops.get(node.id) : undefined,
@@ -641,7 +659,7 @@ export default function Home() {
           <div className="overview-grid"><section className="panel"><div className="bar"><h2>Class directory</h2><span>{matches.length.toLocaleString()} classes</span></div><div className="search-wrap">{search}</div>
             <div className="table-label"><span>Class</span><span>Used by</span></div>{matches.slice(0, 50).map(id => <button className="row" key={id} disabled={busy} onClick={() => focus(id)}><Icon name="source" /><strong>{id}</strong><span>{index.dependents.get(id)?.length ?? 0}</span><Icon name="arrow" /></button>)}
             {!matches.length && <p className="empty">No classes match this view.</p>}{matches.length > 50 && <p className="empty">Showing the first 50. Search to narrow the directory.</p>}
-          </section><section className="panel insight"><Icon name="explorer" /><h2>Most depended on</h2>{directory.length && index.dependents.size ? <><h3>{nodeById.get(directory[0])?.data.label}</h3><p>{index.dependents.get(directory[0])?.length} classes directly use this class. Explore its incoming branches to review those relationships.</p><button className="secondary" onClick={() => focus(directory[0])}>Explore class <Icon name="arrow" /></button></> : <p>No incoming dependencies in the saved graph.</p>}</section></div>
+          </section><section className="panel insight"><Icon name="explorer" /><h2>Most depended on</h2>{directory.length && index.dependents.size ? <><h3>{nodeById.get(directory[0])?.data.label}</h3><p>{index.dependents.get(directory[0])?.length} {index.dependents.get(directory[0])?.length === 1 ? "class directly uses" : "classes directly use"} this class. Explore its incoming branches to review those relationships.</p><button className="secondary" onClick={() => focus(directory[0])}>Explore class <Icon name="arrow" /></button></> : <p>No incoming dependencies in the saved graph.</p>}</section></div>
         </> : view === "explorer" ? <>
           <div className="explore-grid"><section className="panel map"><div className="bar"><h2><Icon name="explorer" /> Dependency map</h2><span>{visibleNodes.length} of {nodes.length} visible</span></div>
             <div className="tools"><div className="finder">{search}{searchResults}</div><button className="secondary" disabled={!branchLimits.size} onClick={() => {setBranchLimits(new Map());setInspectedId(rootId);}}>Collapse all branches</button></div>
@@ -656,7 +674,7 @@ export default function Home() {
           {analysisComplete && <><section className="metrics"><Metric label="Affected classes" value={impactedClasses.length}/><Metric label="Direct dependents" value={direct}/><Metric label="Indirect dependents" value={indirect}/></section>
             <section className="panel"><div className="bar"><h2>Impact paths</h2><button className="secondary" onClick={() => setView("explorer")}>View graph</button></div>
               {!impactedClasses.length && <p className="empty">No dependents were returned for this class.</p>}
-              {impactedClasses.slice(0,resultLimit).map(id => {const hops=trace.hops.get(id);return <div key={id}><button className="row" aria-expanded={pathId===id} onClick={() => setPathId(pathId===id?"":id)}><Icon name="source"/><strong>{id}</strong><span>{hops===1?"Direct":hops ? "Indirect · "+hops+" hops":"Path unavailable"}</span></button>{pathId===id && <p className="path">{hops ? dependencyPath(trace.towardTarget,id).join(" → ") : "The API returned this class, but its route is absent from the saved graph."}</p>}</div>;})}
+              {impactedClasses.slice(0,resultLimit).map(id => {const hops=trace.hops.get(id);return <div key={id}><button className="row" aria-expanded={pathId===id} onClick={() => setPathId(pathId===id?"":id)}><Icon name="source"/><strong>{id}</strong><span>{hops===1?"Direct":hops ? "Indirect · "+hops+" hops":"Path unavailable"}</span></button>{pathId===id && <> <p className="path">{hops ? dependencyPath(trace.towardTarget,id).join(" → ") : "The API returned this class, but its route is absent from the saved graph."}</p>{hops && <p className="path">Saved dependency: {id} uses {trace.towardTarget.get(id)}. Review this reference when changing {selectedClass}.</p>}</>}</div>;})}
               {impactedClasses.length>resultLimit && <button className="secondary" onClick={() => setResultLimit(resultLimit+25)}>Show more classes</button>}
             </section></>}
         </>}

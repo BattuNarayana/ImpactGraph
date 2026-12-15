@@ -8,5 +8,6 @@ import java.util.List;
 public interface DependencyNodeRepository
         extends JpaRepository<DependencyNode, Long> {
 
+    void deleteByProjectId(Long projectId);
     List<DependencyNode> findByProjectId(Long projectId);
 }

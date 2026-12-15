@@ -17,6 +17,8 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.List;
+import static com.impactgraph.backend.scanner.ServiceContracts.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -71,6 +73,48 @@ class BackendApplicationTests {
                 .isEqualTo(1);
         assertThat(send("GET", project + "/impact?className=shop.Ledger", null, 200).size())
                 .isZero();
+    }
+
+    @Test
+    void resolvesPackagesAndExplainsCycles(@TempDir Path source) throws Exception {
+        Files.writeString(source.resolve("One.java"), "package one; class Pay {} class Local { Pay p; }");
+        Files.writeString(source.resolve("Two.java"), "package two; class Pay {}");
+        Files.writeString(source.resolve("Caller.java"),
+                "package demo; import two.Pay; class Caller { java.util.List<Pay> payments; one.Pay other; }");
+        Files.writeString(source.resolve("Ambiguous.java"),
+                "package demo; import one.*; import two.*; class Ambiguous { Pay p; }");
+        Files.writeString(source.resolve("Left.java"), "package dup; class Conflict {}");
+        Files.writeString(source.resolve("Right.java"), "package dup; class Conflict {}");
+        Files.writeString(source.resolve("Cycle.java"),
+                "package demo; class A { C c; B b; } class B { D d; } class C { D d; } class D { A a; }");
+        String request = json.writeValueAsString(Map.of(
+                "projectName", "Resolution", "language", "Java", "projectPath", source.toString()));
+        String project = "/" + send("POST", "", request, 201).get("id").asLong();
+        JsonNode graph = send("POST", project + "/graph", null, 200);
+        assertThat(graph.get("edges").size()).isEqualTo(8);
+        assertThat(graph.get("nodes").toString()).doesNotContain("dup.Conflict");
+        assertThat(send("GET", project + "/impact?className=two.Pay", null, 200).toString())
+                .isEqualTo("[\"demo.Caller\"]");
+        assertThat(send("GET", project + "/impact?className=one.Pay", null, 200).size()).isEqualTo(2);
+        JsonNode details = send("GET", project + "/impact/details?className=demo.D", null, 200);
+        assertThat(details.size()).isEqualTo(3);
+        assertThat(details.get(0).get("classification").asText()).isEqualTo("DIRECT");
+        assertThat(details.get(2).get("className").asText()).isEqualTo("demo.A");
+        assertThat(details.get(2).get("classification").asText()).isEqualTo("INDIRECT");
+        assertThat(details.get(2).get("distance").asInt()).isEqualTo(2);
+        assertThat(details.get(2).get("nextHop").asText()).isEqualTo("demo.B");
+    }
+
+    @Test
+    void linksOnlyUniqueLiteralContracts() {
+        var route = new Route("payments", "POST", "/payments");
+        var call = new Call("orders", route, "OrdersClient.java:9");
+        var endpoint = new Endpoint(route, "PaymentController.java:7");
+        var other = new Endpoint(new Route("catalog", "POST", "/payments"), "Catalog.java:8");
+        assertThat(match(call, List.of(endpoint, other)).candidates()).containsExactly(endpoint);
+        assertThat(match(call, List.of(other)).resolution()).isEqualTo(Resolution.UNRESOLVED);
+        assertThat(match(call, List.of(endpoint, new Endpoint(route, "Other.java:1"))).resolution())
+                .isEqualTo(Resolution.AMBIGUOUS);
     }
 
     private JsonNode send(String method, String path, String body, int status) throws Exception {

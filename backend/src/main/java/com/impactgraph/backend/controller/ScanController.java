@@ -49,6 +49,7 @@ public class ScanController {
     ) {}
     // Import a public GitHub repository and generate its graph
 
+    @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
     @PostMapping("/github-import")
     public GitHubImportResponse importGitHubRepository(
             @RequestBody GitHubImportRequest request)
@@ -132,6 +133,12 @@ public class ScanController {
         projectService.getById(id);
 
         return graphService.findImpactedClasses(id, className);
+    }
+
+    @GetMapping("/{id}/impact/details")
+    public List<DependencyGraphService.Impact> details(@PathVariable Long id, @RequestParam String className) {
+        projectService.getById(id);
+        return graphService.explainImpact(id, className);
     }
 
     // Get graph statistics

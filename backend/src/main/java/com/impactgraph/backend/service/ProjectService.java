@@ -3,6 +3,9 @@ package com.impactgraph.backend.service;
 import com.impactgraph.backend.entity.Project;
 import com.impactgraph.backend.repository.ProjectRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import com.impactgraph.backend.repository.DependencyEdgeRepository;
+import com.impactgraph.backend.repository.DependencyNodeRepository;
 
 import java.util.List;
 
@@ -11,7 +14,12 @@ public class ProjectService {
 
     private final ProjectRepository repository;
 
-    public ProjectService(ProjectRepository repository) {
+    private final DependencyEdgeRepository edges;
+    private final DependencyNodeRepository nodes;
+
+    public ProjectService(ProjectRepository repository, DependencyEdgeRepository edges, DependencyNodeRepository nodes) {
+        this.edges = edges;
+        this.nodes = nodes;
         this.repository = repository;
     }
 
@@ -28,10 +36,13 @@ public class ProjectService {
                 .orElseThrow(() -> new RuntimeException("Project not found: " + id));
     }
 
+    @Transactional
     public void delete(Long id) {
         if (!repository.existsById(id)) {
             throw new RuntimeException("Project not found: " + id);
         }
+        edges.deleteByProjectId(id);
+        nodes.deleteByProjectId(id);
         repository.deleteById(id);
     }
 
