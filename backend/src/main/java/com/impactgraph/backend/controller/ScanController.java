@@ -15,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import com.impactgraph.backend.scanner.ArchitectureScanner;
 import java.util.List;
 import java.util.Map;
 
@@ -139,6 +140,11 @@ public class ScanController {
     public List<DependencyGraphService.Impact> details(@PathVariable Long id, @RequestParam String className) {
         projectService.getById(id);
         return graphService.explainImpact(id, className);
+    }
+
+    @GetMapping("/{id}/architecture")
+    public ArchitectureScanner.Report architecture(@PathVariable Long id) throws IOException {
+        return ArchitectureScanner.scan(Path.of(projectService.getById(id).getProjectPath()));
     }
 
     // Get graph statistics

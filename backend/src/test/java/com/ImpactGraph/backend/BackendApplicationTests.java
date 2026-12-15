@@ -117,6 +117,19 @@ class BackendApplicationTests {
                 .isEqualTo(Resolution.AMBIGUOUS);
     }
 
+    @Test
+    void discoversServiceContractsThroughHttp() throws Exception {
+        String body = json.writeValueAsString(Map.of("projectName", "Commerce", "language", "Java",
+                "projectPath", Path.of("../examples/commerce").toAbsolutePath().normalize().toString()));
+        long id = send("POST", "", body, 201).get("id").asLong();
+        var report = send("GET", "/" + id + "/architecture", null, 200);
+        assertThat(report.get("modules").size()).isEqualTo(5);
+        assertThat(report.get("handlers").size()).isEqualTo(8);
+        assertThat(report.get("clients").size()).isEqualTo(4);
+        assertThat(report.get("clients").toString()).contains("UNRESOLVED", "AMBIGUOUS", "Gateway", "OpenFeign");
+        assertThat(report.get("clients").get(1).get("match").get("resolution").asText()).isEqualTo("UNIQUE_LITERAL");
+    }
+
     private JsonNode send(String method, String path, String body, int status) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(
                         URI.create("http://localhost:" + port + "/api/projects" + path))
