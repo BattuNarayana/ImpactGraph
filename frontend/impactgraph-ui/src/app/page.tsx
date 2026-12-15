@@ -20,6 +20,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { Workspace, views, Metric, Icon, type View } from "./workspace";
+import { Welcome, type Analysis } from "./welcome";
 import dagre from "@dagrejs/dagre";
 import {
   traceDependents, dependencyPath, BRANCH_PAGE_SIZE, branchKey, buildDependencyIndex, visibleNeighborhood,
@@ -396,6 +397,7 @@ export default function Home() {
 
       setImpactedClasses(impacted);
       setAnalysisComplete(true);
+      if (project) setHistory(previous => [{project:project.projectName,target,count:impacted.length}, ...previous].slice(0,4));
 
     } catch (err) {
       setImpactError(
@@ -569,7 +571,8 @@ export default function Home() {
     return options;
   }, [filteredNodes, nodeById, selectedClass]);
 
-  const [view, setView] = useState<View>("overview");
+  const [view, setView] = useState<View>("dashboard");
+  const [history, setHistory] = useState<Analysis[]>([]);
   const [compact, setCompact] = useState(false);
   const [repoFilter, setRepoFilter] = useState("");
   const [resultLimit, setResultLimit] = useState(25);
@@ -602,6 +605,17 @@ export default function Home() {
     } }} /></label>;
   const searchResults = nodeSearchQuery.trim() && <div className="matches">{matches.length ? matches.slice(0, 20).map(id => <button key={id} disabled={busy} onClick={() => focus(id)}>{id}</button>) : <p>No matching classes.</p>}</div>;
   const activity = loadingProjects ? "Loading repositories…" : repoScanning ? "Importing and scanning Java source…" : scanning ? "Rebuilding the dependency graph…" : loading ? "Loading architecture…" : analyzing ? "Tracing affected classes…" : "";
+  if (view === "dashboard" || view === "guide" || view === "about" || view === "docs") {
+    return <Workspace view={view} navigate={setView} collapsed={compact} toggle={() => setCompact(!compact)}
+      project={view === "docs" ? "Resources" : "General"}>
+      <div className="surface" key={view}>
+        <Welcome view={view} navigate={setView} projects={projects} current={project} summary={summary}
+          history={history} ready={!loading && !loadingProjects && !error} busy={busy}
+          open={(id, destination) => {changeProject(id); setView(destination);}} />
+        {error && view === "dashboard" && <p className="notice error" role="alert">{error} <button onClick={() => window.location.reload()}>Retry</button></p>}
+      </div>
+    </Workspace>;
+  }
   const title = views[view];
   const descriptions = { repositories: "Import a public GitHub repository or open a saved analysis.", overview: "Explore the structure of your Java codebase and the classes other components rely on.", explorer: "Follow dependencies and trace the classes that use them.", impact: "Review which classes depend on a proposed change, and how the change reaches them." };
   return <Workspace view={view} navigate={setView} collapsed={compact} toggle={() => setCompact(!compact)} project={project?.projectName || "Workspace"}>
