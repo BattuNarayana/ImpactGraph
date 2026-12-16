@@ -62,7 +62,7 @@ public class GithubRepositoryService {
         Process process = new ProcessBuilder(
                 "git",
                 "clone",
-                "--depth", "1",
+                "--depth", "40",
                 "https://github.com/" + owner + "/" + repo + ".git",
                 destination.toString()
         )
