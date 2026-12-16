@@ -16,7 +16,7 @@ public class ChangeController {
     private final ProjectService projects;
     private final JdbcTemplate db;
     private final ObjectMapper json;
-    private static final int VERSION=1;
+    private static final int VERSION=2;
     private final Map<String,RevisionGraph> cache=new LinkedHashMap<>(8,0.75f,true);
     private final java.util.concurrent.Semaphore slot=new java.util.concurrent.Semaphore(1);
     public record Request(String base,String target) {}

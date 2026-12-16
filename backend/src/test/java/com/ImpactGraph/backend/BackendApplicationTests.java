@@ -260,7 +260,7 @@ class BackendApplicationTests {
         var report=compare(path,base,logic);
         assertThat(report.get("changes").toString()).contains("METHOD_IMPLEMENTATION","payments.Pricing");
         assertThat(report.get("impacts").toString()).contains("payments.Billing","payments.PaymentController","orders.PaymentClient","service:gateway")
-                .doesNotContain("inventory.InventoryController");
+                .doesNotContain("inventory.InventoryController","api:payments PATCH /api/adjust","api:payments DELETE /api/history");
         assertThat(compare(path,base,logic)).isEqualTo(report);
         assertThat(send("GET",path+"/saved",null,200).size()).isEqualTo(1);
         assertThat(compare(path,logic,logic).get("changes").size()).isZero();

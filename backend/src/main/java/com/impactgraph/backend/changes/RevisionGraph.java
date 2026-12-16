@@ -18,7 +18,7 @@ final class RevisionGraph {
     record Edge(String from,String to,String kind,String detail,String source) {
         String key(){return String.join("\0",from,to,kind,detail);}
     }
-    record Ref(Component owner,String type,String pkg,List<String> imports,String source) {}
+    record Ref(Component owner,String type,String pkg,List<String> imports,String method,String source) {}
     record Coverage(int files,long bytes,int parsed,int components,int edges,int services,int endpoints,
                     int communications,int resolved,int partial,int ambiguous,int unresolved) {}
     final Map<String,Component> nodes=new TreeMap<>();
@@ -30,6 +30,8 @@ final class RevisionGraph {
     final Set<String> invalid=new HashSet<>();
     final Set<String> duplicate=new HashSet<>();
     final Map<String,List<String>> byName=new HashMap<>();
+    final Map<String,Set<String>> uses=new TreeMap<>();
+    final Map<String,Set<String>> calls=new TreeMap<>();
     final String hash;
     Coverage coverage;
     RevisionGraph(String hash){this.hash=hash;}
@@ -116,18 +118,24 @@ final class RevisionGraph {
                 for(var type:(List<ClassOrInterfaceType>)decl.findAll(ClassOrInterfaceType.class)) {
                     if(type.findAncestor(TypeDeclaration.class).orElse(null)!=decl) continue;
                     if(type.getParentNode().orElse(null) instanceof ClassOrInterfaceType parent && parent.getScope().orElse(null)==type) continue;
-                    refs.add(new Ref(component,type.getNameWithScope(),pkg,imports,location(path,type)));
+                    String method=type.findAncestor(MethodDeclaration.class)
+                            .map(m->fqcn+"."+m.getNameAsString()).orElse("*");
+                    refs.add(new Ref(component,type.getNameWithScope(),pkg,imports,method,location(path,type)));
                 }
             }
         }
         for(var ref:refs) {
             String resolved=resolve(ref);
-            if(resolved!=null) edge(ref.owner.id,resolved,"JAVA_TYPE",ref.type,ref.source);
+            if(resolved!=null) {
+                edge(ref.owner.id,resolved,"JAVA_TYPE",ref.type,ref.source);
+                uses.computeIfAbsent(ref.owner.id+"→"+resolved,k->new TreeSet<>()).add(ref.method);
+            }
             else if(!ref.type.matches("String|Integer|Long|Double|Boolean|Object|Class|Void|Exception|RuntimeException"))
                 unknown.put(ref.owner.id+" uses "+ref.type,ref.source);
         }
         for(var call:report.invocations()){
             String mod=module(file(call.source()));
+            calls.computeIfAbsent(mod+"::"+call.callee(),k->new TreeSet<>()).add(call.caller());
             edge(mod+"::"+owner(call.caller()),mod+"::"+owner(call.callee()),"CALL",
                     call.caller()+" → "+call.callee(),call.source());
         }
@@ -198,7 +206,9 @@ final class RevisionGraph {
         var result=new TreeMap<String,Member>();
         String inheritance=type instanceof ClassOrInterfaceDeclaration c?
                 c.getExtendedTypes()+" "+c.getImplementedTypes()+" "+c.getPermittedTypes():"";
-        String shape=type instanceof RecordDeclaration r?r.getParameters().toString():type.getClass().getSimpleName();
+        String shape=type instanceof RecordDeclaration r?r.getParameters().toString():
+                type instanceof ClassOrInterfaceDeclaration c?(c.isInterface()?"interface":"class")+c.getTypeParameters():
+                type.getClass().getSimpleName();
         result.put("type",new Member("TYPE",type.getNameAsString(),inheritance,shape,
                 type.getAnnotations()+" "+type.getModifiers(),"",location(path,type)));
         for(var m:type.getMembers()){

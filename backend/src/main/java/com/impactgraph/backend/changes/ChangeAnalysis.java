@@ -140,7 +140,13 @@ final class ChangeAnalysis {
                 case "CONTRACT"->"RESPONSE_CONTRACT";case "FIELD"->"FIELD_TYPE";case "TYPE"->"TYPE_OR_RECORD_SHAPE";default->"RETURN_TYPE";});
             if(!x.annotations().equals(y.annotations()) && x.arguments().equals(y.arguments()))kinds.add("ANNOTATIONS_OR_MODIFIERS");
             if(!x.body().equals(y.body()))kinds.add(x.kind()+"_IMPLEMENTATION");
-            for(String kind:kinds)add(kind,a,b,key,x.source(),y.source());
+            for(String kind:kinds){
+                String detail=key;
+                if(!x.type().equals(y.type()))detail+=" · "+x.type()+" → "+y.type();
+                if(!x.arguments().equals(y.arguments()) && (x.kind().equals("CONTRACT") || x.kind().equals("TYPE")))
+                    detail+=" · "+x.arguments()+" → "+y.arguments();
+                add(kind,a,b,detail,x.source(),y.source());
+            }
         }
         for(String key:extra) {
             Member y=b.members().get(key);
@@ -151,12 +157,39 @@ final class ChangeAnalysis {
     private void relationships(RevisionGraph graph,RevisionGraph other,String operation) {
         for(var e:graph.edges.values()) {
             if(other.edges.containsKey(e.key()))continue;
-            if(other.invalid.contains(file(e.source())))continue;
+            if(other.invalid.contains(file(e.source())) || uncertain(graph.nodes.get(e.to()),other))continue;
             deltas.add(new Delta(operation,e));
             var a=base.nodes.get(e.from());var b=target.nodes.get(e.from());
             add("DEPENDENCY_"+operation,a,b,e.kind()+" → "+e.to(),
                     a==null?"":graph==base?e.source():a.source(),b==null?"":graph==target?e.source():b.source());
         }
+    }
+
+    // An explicitly bound controller parameter or method call narrows the candidate
+    // handlers. With a class-wide reference only, keep the broader review hint.
+    private boolean reachesHandler(RevisionGraph graph,Edge handler,List<Edge> path,Change change){
+        Component controller=graph.nodes.get(handler.to());
+        Set<String> roots=new TreeSet<>();
+        if(path.isEmpty()){
+            String member=change.member();
+            if(!member.startsWith("METHOD ") || !member.contains("("))return true;
+            roots.add(controller.name()+"."+member.substring(7,member.indexOf('(')));
+        } else {
+            Edge previous=path.getLast();
+            if(previous.kind().equals("CALL")) roots.add(previous.detail().split(" → ")[0]);
+            else if(previous.kind().equals("JAVA_TYPE"))
+                roots.addAll(graph.uses.getOrDefault(previous.from()+"→"+previous.to(),Set.of()));
+            else return true;
+        }
+        if(roots.isEmpty() || roots.contains("*"))return true;
+        var queue=new ArrayDeque<>(roots);
+        while(!queue.isEmpty()){
+            String method=queue.remove();
+            if(method.equals(handler.detail()))return true;
+            for(String caller:graph.calls.getOrDefault(controller.module()+"::"+method,Set.of()))
+                if(roots.add(caller))queue.add(caller);
+        }
+        return false;
     }
 
     private void propagate(RevisionGraph graph,String id,Change change) {
@@ -168,7 +201,9 @@ final class ChangeAnalysis {
         while(!queue.isEmpty() && remaining>0) {
             String node=queue.remove();
             for(var edge:graph.incoming.getOrDefault(node,List.of())) {
-                if(remaining<=0 || !visited.add(edge.from())) continue;
+                if(remaining<=0 || visited.contains(edge.from())) continue;
+                if(edge.kind().equals("HANDLER") && !reachesHandler(graph,edge,paths.get(node),change)) continue;
+                visited.add(edge.from());
                 var path=new ArrayList<>(paths.get(node));
                 path.add(edge);
                 if(path.size()>64) {warnings.add("Path depth limit for "+id);return;}
