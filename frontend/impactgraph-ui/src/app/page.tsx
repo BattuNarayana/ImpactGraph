@@ -20,6 +20,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { Workspace, views, Metric, Icon, type View } from "./workspace";
+import { Changes } from "./changes";
 import { Welcome, type Analysis } from "./welcome";
 import { Architecture } from "./architecture";
 import dagre from "@dagrejs/dagre";
@@ -654,6 +655,18 @@ export default function Home() {
       setAttempt(n => n + 1);
     }}>Retry connection</button>
   </div> : null;
+  if (view === "changes") return <Workspace view={view} navigate={setView} collapsed={compact} toggle={()=>setCompact(!compact)} project={project?.projectName || "Workspace"}>
+    <div className="surface">
+      <div className="page-heading"><div><h1>Change Intelligence</h1><p>Compare committed source and trace potential consequences across both revisions.</p></div></div>
+      {connection}
+      <label className="block my-4">Repository
+        <select className="w-full" aria-label="Comparison repository" value={activeProjectId ?? ""} disabled={busy} onChange={e=>changeProject(Number(e.target.value))}>
+          {projects.map(p=><option key={p.id} value={p.id}>{p.projectName}</option>)}
+        </select>
+      </label>
+      {API ? <Changes key={API} api={API+"/changes"}/> : !listError && !loadingProjects && <button className="primary" onClick={()=>setView("repositories")}>Import a repository</button>}
+    </div>
+  </Workspace>;
   if (view === "dashboard" || view === "guide" || view === "about" || view === "docs") {
     return <Workspace view={view} navigate={setView} collapsed={compact} toggle={() => setCompact(!compact)}
       project={view === "docs" ? "Resources" : "General"}>

@@ -307,6 +307,35 @@ class BackendApplicationTests {
         return send("POST",path+"/compare",json.writeValueAsString(Map.of("base",base,"target",target)),200);
     }
 
+    @Test
+    void distinguishesMovesRenamesSignaturesAndUnsupportedFiles(@TempDir Path repo) throws Exception {
+        RevisionStoreTest.git(repo,"init","-b","main");
+        Path old=repo.resolve("Old.java");
+        Path api=repo.resolve("Api.java");
+        Files.writeString(old,"package api; class Old { int value; void handle() {} }");
+        Files.writeString(api,"package api; class A { int n; A(int n){} int foo(int i){return 1;} void foo(String s){} }");
+        String first=saveRevision(repo,"first");
+        Files.writeString(old,"package api; class New { int value; void handle() {} }");
+        Files.writeString(api,"package api; class A extends Base implements Task { long n; A(long n){} @Deprecated long foo(int i){return 1;} void foo(String s){} }");
+        String second=saveRevision(repo,"shape");
+        Files.move(api,repo.resolve("RenamedFile.java"));
+        String third=saveRevision(repo,"move");
+        Files.writeString(repo.resolve("readme.md"),"text");
+        String last=saveRevision(repo,"docs");
+        var request=json.writeValueAsString(Map.of("projectName","Ast","language","Java","projectPath",repo.toString()));
+        String path="/"+send("POST","",request,201).get("id").asLong()+"/changes";
+        var shape=compare(path,first,second);
+        assertThat(shape.get("changes").toString()).contains("CLASS_RENAME_CANDIDATE","INHERITANCE_OR_INTERFACE",
+                "CONSTRUCTOR_SIGNATURE","FIELD_TYPE","RETURN_TYPE","ANNOTATIONS_OR_MODIFIERS").doesNotContain("foo(String)");
+        var moved=compare(path,second,third);
+        assertThat(moved.get("files").get(0).get("status").asText()).isEqualTo("R100");
+        assertThat(moved.get("changes").size()).isZero();
+        var docs=compare(path,third,last);
+        assertThat(docs.get("changes").size()).isZero();
+        assertThat(docs.get("warnings").toString()).contains("File metadata only");
+        send("POST",path+"/compare",json.writeValueAsString(Map.of("base","b".repeat(40),"target",last)),400);
+    }
+
     private JsonNode send(String method, String path, String body, int status) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(
                         URI.create("http://localhost:" + port + "/api/projects" + path))
