@@ -232,6 +232,81 @@ class BackendApplicationTests {
         assertThat(report.clients().get(2).match().call().source()).endsWith("application.properties:3");
     }
 
+    @Test
+    void comparesCommerceHistoryWithoutReplacingTheProject(@TempDir Path repo) throws Exception {
+        Path fixture=Path.of("../examples/commerce");
+        try(var files=Files.walk(fixture)){
+            for(Path file:files.filter(Files::isRegularFile).toList()){
+                Path relative=fixture.relativize(file);
+                if(relative.startsWith(".gradle"))continue;
+                Files.createDirectories(repo.resolve(relative).getParent());
+                Files.copy(file,repo.resolve(relative));
+            }
+        }
+        RevisionStoreTest.git(repo,"init","-b","main");
+        Path payment=repo.resolve("payments/src/main/java/payments/Application.java");
+        Path inventory=repo.resolve("inventory/src/main/java/inventory/Application.java");
+        Path helper=payment.resolveSibling("Store.java");
+        Files.writeString(helper,"package payments; class Store { String lookup(int id){ return \"v1\"; } void find(int key){} void find(String key){} }");
+        Path old=payment.resolveSibling("Legacy.java");
+        Files.writeString(old,"package payments; class Legacy {}");
+        String base=saveRevision(repo,"baseline");
+        String request=json.writeValueAsString(Map.of("projectName","Controlled history","language","Java","projectPath",repo.toString()));
+        String api="/"+send("POST","",request,201).get("id").asLong();
+        var graph=send("POST",api+"/graph",null,200);
+        String path=api+"/changes";
+        Files.writeString(payment,Files.readString(payment).replace("return request;", "return request.trim();"));
+        String logic=saveRevision(repo,"pricing");
+        var report=compare(path,base,logic);
+        assertThat(report.get("changes").toString()).contains("METHOD_IMPLEMENTATION","payments.Pricing");
+        assertThat(report.get("impacts").toString()).contains("payments.Billing","payments.PaymentController","orders.PaymentClient","service:gateway")
+                .doesNotContain("inventory.InventoryController");
+        assertThat(compare(path,base,logic)).isEqualTo(report);
+        assertThat(send("GET",path+"/saved",null,200).size()).isEqualTo(1);
+        assertThat(compare(path,logic,logic).get("changes").size()).isZero();
+
+        Files.writeString(payment,Files.readString(payment).replace("class Pricing {","class Pricing {\n\n // comments only\n"));
+        String format=saveRevision(repo,"format");
+        assertThat(compare(path,logic,format).get("changes").size()).isZero();
+        Files.writeString(payment,Files.readString(payment).replace("@PostMapping(\"/charge\")","@PutMapping(\"/charge\")")
+                .replace("Billing billing;","Store store; Billing billing;"));
+        Files.writeString(helper,Files.readString(helper).replace("String lookup(int id)","String lookup(long id)").replace("v1","v2"));
+        Files.delete(old);
+        Files.move(helper,helper.resolveSibling("Data.java"));
+        String changed=saveRevision(repo,"contract and overload");
+        var contract=compare(path,format,changed);
+        assertThat(contract.get("changes").toString()).contains("HTTP_METHOD","Static contract mismatch",
+                "METHOD_SIGNATURE","CLASS_REMOVED","DEPENDENCY_ADDED").doesNotContain("find(");
+        assertThat(contract.get("references").toString()).contains("NEW","PRE_EXISTING");
+        assertThat(contract.get("files").toString()).contains("Store.java","Data.java");
+        assertThat(contract.get("impacts").toString()).contains(format,changed);
+        Files.writeString(payment,Files.readString(payment).replace("@PutMapping(\"/charge\")","").replace("Store store;",""));
+        String deleted=saveRevision(repo,"removal");
+        assertThat(compare(path,changed,deleted).get("changes").toString()).contains("ENDPOINT_REMOVED","DEPENDENCY_REMOVED");
+        Files.writeString(inventory,Files.readString(inventory).replace("return \"\";","return \"stock\";"));
+        String unrelated=saveRevision(repo,"unrelated");
+        assertThat(compare(path,deleted,unrelated).get("impacts").toString()).doesNotContain("orders.PaymentClient");
+        Files.writeString(inventory,"class broken {");
+        Files.writeString(repo.resolve("notes.txt"),"unclassified");
+        String broken=saveRevision(repo,"bad syntax");
+        var partial=compare(path,unrelated,broken);
+        assertThat(partial.get("warnings").toString()).contains("Unparsed Java","File metadata only");
+        assertThat(partial.get("changes").toString()).doesNotContain("CLASS_REMOVED");
+        assertThat(send("GET",path+"/history",null,200).get("commits").size()).isEqualTo(7);
+        send("POST",path+"/compare",json.writeValueAsString(Map.of("base","HEAD","target",base)),400);
+        assertThat(send("GET",api+"/graph",null,200).get("nodes").size()).isEqualTo(graph.get("nodes").size());
+        assertThat(RevisionStoreTest.git(repo,"status","--porcelain")).isEmpty();
+    }
+
+    private String saveRevision(Path root,String message) throws Exception {
+        RevisionStoreTest.git(root,"add",".");
+        RevisionStoreTest.git(root,"commit","-m",message);
+        return RevisionStoreTest.git(root,"rev-parse","HEAD");
+    }
+    private JsonNode compare(String path,String base,String target) throws Exception {
+        return send("POST",path+"/compare",json.writeValueAsString(Map.of("base",base,"target",target)),200);
+    }
+
     private JsonNode send(String method, String path, String body, int status) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(
                         URI.create("http://localhost:" + port + "/api/projects" + path))

@@ -1,0 +1,191 @@
+package com.impactgraph.backend.changes;
+
+import java.io.*;
+import java.util.*;
+import static com.impactgraph.backend.changes.RevisionGraph.*;
+
+final class ChangeAnalysis {
+    record Change(int origin,String kind,String before,String after,String service,String member,
+                  String oldSource,String newSource,String consequence) {}
+    record Delta(String operation,Edge edge) {}
+    record PathEvidence(int origin,String revision,int distance,String classification,List<Edge> path,
+                        int incoming,int outgoing,String assessment) {}
+    record Impact(String component,String service,List<PathEvidence> evidence) {}
+    record Unknown(String status,String reference,String source) {}
+    record Result(String base,String target,Coverage before,Coverage after,List<RevisionStore.FileChange> files,
+                  List<Change> changes,List<Delta> relationships,List<Unknown> references,
+                  List<Impact> impacts,List<String> warnings,long elapsedMs) {}
+
+    private final RevisionGraph base,target;
+    private final List<Change> changes=new ArrayList<>();
+    private final List<Delta> deltas=new ArrayList<>();
+    private final Map<String,Impact> impacts=new TreeMap<>();
+    private final List<String> warnings=new ArrayList<>();
+    private int remaining=12000;
+
+    ChangeAnalysis(RevisionGraph base,RevisionGraph target){this.base=base;this.target=target;}
+
+    Result compare(List<RevisionStore.FileChange> files,long started) throws IOException {
+        base.warnings.forEach(w->warnings.add("Base · "+w));
+        target.warnings.forEach(w->warnings.add("Target · "+w));
+        var removed=new TreeSet<>(base.nodes.keySet());
+        removed.removeAll(target.nodes.keySet());
+        var added=new TreeSet<>(target.nodes.keySet());
+        added.removeAll(base.nodes.keySet());
+        var moves=new HashMap<String,String>();
+        for(var f:files) {
+            if(f.status().startsWith("R")) moves.put(f.before(),f.after());
+            if(!(f.after().isEmpty()?f.before():f.after()).matches(".*[.](java|ya?ml|properties)"))
+                warnings.add("File metadata only: "+(f.after().isEmpty()?f.before():f.after()));
+        }
+        for(String id:base.nodes.keySet()) {
+            var old=base.nodes.get(id);
+            if(target.nodes.containsKey(id)) compareMembers(old,target.nodes.get(id));
+        }
+        for(String id:removed) {
+            var old=base.nodes.get(id);
+            if(uncertain(old,target)){warnings.add("Cannot verify removal: "+id);continue;}
+            var matches=added.stream().map(target.nodes::get).filter(n->paired(old,n,moves)).limit(2).toList();
+            if(matches.size()==1 && removed.stream().map(base.nodes::get)
+                    .filter(n->paired(n,matches.getFirst(),moves)).limit(2).count()==1) {
+                var next=matches.getFirst();
+                added.remove(next.id());
+                String kind="CLASS_RENAME_CANDIDATE";
+                if(id.startsWith("api:")) {
+                    String[] a=id.split(" ",3),b=next.id().split(" ",3);
+                    kind=!a[1].equals(b[1])?(!a[2].equals(b[2])?"HTTP_METHOD_AND_PATH":"HTTP_METHOD"):"ENDPOINT_PATH";
+                }
+                add(kind,old,next,"",old.source(),next.source());
+                compareMembers(old,next);
+            } else add(category(id)+"_REMOVED",old,null,"",old.source(),"");
+        }
+        for(String id:added) {
+            var next=target.nodes.get(id);
+            if(uncertain(next,base)){warnings.add("Cannot verify addition: "+id);continue;}
+            add(category(id)+"_ADDED",null,next,"","",next.source());
+        }
+        relationships(base,target,"REMOVED");
+        relationships(target,base,"ADDED");
+        var unknown=new ArrayList<Unknown>();
+        target.unknown.forEach((key,value)->unknown.add(new Unknown(base.unknown.containsKey(key)?"PRE_EXISTING":"NEW",key,value)));
+        base.unknown.forEach((key,value)->{if(!target.unknown.containsKey(key))unknown.add(new Unknown("NO_LONGER_OBSERVED",key,value));});
+        var seen=new HashSet<String>();
+        for(var change:changes){
+            if(!change.oldSource().isEmpty()) seen.add(file(change.oldSource()));
+            if(!change.newSource().isEmpty()) seen.add(file(change.newSource()));
+            if(remaining<=0) break;
+            boolean relation=change.kind().startsWith("DEPENDENCY_");
+            if(relation || !change.kind().endsWith("_ADDED")) propagate(base,change.before(),change);
+            if(relation || !change.kind().endsWith("_REMOVED")) propagate(target,change.after(),change);
+            if(System.nanoTime()-started>180_000_000_000L)throw new IOException("Comparison exceeded the analysis time limit.");
+        }
+        if(remaining<=0) warnings.add("Impact evidence limit reached. Narrow the comparison.");
+        for(var f:files) if(f.after().endsWith(".java") && !seen.contains(f.after()) && !target.invalid.contains(f.after()))
+            warnings.add("No classified declaration change (formatting, move or unsupported syntax): "+f.after());
+        return new Result(base.hash,target.hash,base.coverage,target.coverage,files,changes,deltas,unknown,
+                List.copyOf(impacts.values()),warnings,(System.nanoTime()-started)/1_000_000);
+    }
+
+    private boolean uncertain(Component node,RevisionGraph other) {
+        return other.invalid.contains(file(node.source())) || other.duplicate.contains(node.id());
+    }
+    private String category(String id){return id.startsWith("api:")?"ENDPOINT":id.startsWith("service:")?"SERVICE":"CLASS";}
+    private boolean paired(Component a,Component b,Map<String,String> moves){
+        if(!a.module().equals(b.module()) || !a.service().equals(b.service())) return false;
+        if(a.id().startsWith("api:") && b.id().startsWith("api:"))
+            return a.members().get("contract").name().equals(b.members().get("contract").name());
+        if(!a.members().containsKey("type") || !b.members().containsKey("type"))return false;
+        String path=file(a.source());
+        return moves.getOrDefault(path,path).equals(file(b.source())) && a.members().keySet().equals(b.members().keySet());
+    }
+
+    private void add(String kind,Component old,Component next,String member,String before,String after){
+        String consequence="Potential implementation impact";
+        if(kind.contains("SIGNATURE") || kind.contains("RETURN") || kind.equals("METHOD_REMOVED"))
+            consequence="Signature hint · review calling code, overload selection is unverified";
+        if(kind.contains("CONTRACT")) consequence="Potential API behavior or schema change";
+        if(kind.startsWith("ENDPOINT") || kind.startsWith("HTTP_")) {
+            consequence="Potential API behavior change";
+            if(old!=null && !target.nodes.containsKey(old.id()) && target.invalid.isEmpty() &&
+                    !target.duplicate.contains(old.id()) && base.incoming.getOrDefault(old.id(),List.of()).stream()
+                    .anyMatch(e->target.unknown.keySet().stream().anyMatch(k->k.equals(
+                            e.from()+" "+e.kind()+" "+e.detail()+" UNRESOLVED"))))
+                consequence="Static contract mismatch · unchanged consumer still requests the withdrawn route. Check aliases and runtime overrides.";
+        }
+        changes.add(new Change(changes.size()+1,kind,old==null?"":old.id(),next==null?"":next.id(),
+                next==null?old.service():next.service(),member,before,after,consequence));
+    }
+
+    private void compareMembers(Component a,Component b) {
+        var extra=new TreeSet<>(b.members().keySet());
+        extra.removeAll(a.members().keySet());
+        for(var entry:a.members().entrySet()) {
+            String key=entry.getKey();
+            var x=entry.getValue();
+            Member y=b.members().get(key);
+            if(y==null && (x.kind().equals("METHOD") || x.kind().equals("CONSTRUCTOR"))) {
+                var candidates=extra.stream().filter(k->b.members().get(k).name().equals(x.name())).toList();
+                long old=a.members().entrySet().stream().filter(e->!b.members().containsKey(e.getKey()) && e.getValue().name().equals(x.name())).count();
+                if(candidates.size()==1 && old==1){
+                    String replacement=candidates.getFirst();
+                    y=b.members().get(replacement);extra.remove(replacement);
+                    key+=" → "+replacement;
+                }
+            }
+            if(y==null) {add(x.kind()+"_REMOVED",a,b,key,x.source(),b.source());continue;}
+            var kinds=new ArrayList<String>();
+            if(!x.arguments().equals(y.arguments()))kinds.add(switch(x.kind()){
+                case "TYPE"->"INHERITANCE_OR_INTERFACE";case "CONTRACT"->"REQUEST_CONTRACT";default->x.kind()+"_SIGNATURE";});
+            if(!x.type().equals(y.type()))kinds.add(switch(x.kind()){
+                case "CONTRACT"->"RESPONSE_CONTRACT";case "FIELD"->"FIELD_TYPE";case "TYPE"->"TYPE_OR_RECORD_SHAPE";default->"RETURN_TYPE";});
+            if(!x.annotations().equals(y.annotations()) && x.arguments().equals(y.arguments()))kinds.add("ANNOTATIONS_OR_MODIFIERS");
+            if(!x.body().equals(y.body()))kinds.add(x.kind()+"_IMPLEMENTATION");
+            for(String kind:kinds)add(kind,a,b,key,x.source(),y.source());
+        }
+        for(String key:extra) {
+            Member y=b.members().get(key);
+            add(y.kind()+"_ADDED",a,b,key,a.source(),y.source());
+        }
+    }
+
+    private void relationships(RevisionGraph graph,RevisionGraph other,String operation) {
+        for(var e:graph.edges.values()) {
+            if(other.edges.containsKey(e.key()))continue;
+            if(other.invalid.contains(file(e.source())))continue;
+            deltas.add(new Delta(operation,e));
+            var a=base.nodes.get(e.from());var b=target.nodes.get(e.from());
+            add("DEPENDENCY_"+operation,a,b,e.kind()+" → "+e.to(),
+                    a==null?"":graph==base?e.source():a.source(),b==null?"":graph==target?e.source():b.source());
+        }
+    }
+
+    private void propagate(RevisionGraph graph,String id,Change change) {
+        if(id.isEmpty() || remaining<=0)return;
+        var visited=new HashSet<String>();
+        var queue=new ArrayDeque<String>();
+        var paths=new HashMap<String,List<Edge>>();
+        queue.add(id);visited.add(id);paths.put(id,List.of());
+        while(!queue.isEmpty() && remaining>0) {
+            String node=queue.remove();
+            for(var edge:graph.incoming.getOrDefault(node,List.of())) {
+                if(remaining<=0 || !visited.add(edge.from())) continue;
+                var path=new ArrayList<>(paths.get(node));
+                path.add(edge);
+                if(path.size()>64) {warnings.add("Path depth limit for "+id);return;}
+                paths.put(edge.from(),path);
+                queue.add(edge.from());
+                Component item=graph.nodes.get(edge.from());
+                var impact=impacts.computeIfAbsent(item.id(),key->new Impact(key,item.service(),new ArrayList<>()));
+                String assessment=path.stream().anyMatch(e->e.kind().equals("HANDLER"))?
+                        "Potential API behavior change via class reachability": "Potential dependency impact";
+                if(path.size()==1 && graph==base && change.consequence().startsWith("Static contract")
+                        && target.unknown.containsKey(edge.from()+" "+edge.kind()+" "+edge.detail()+" UNRESOLVED"))
+                    assessment="Static contract mismatch";
+                impact.evidence.add(new PathEvidence(change.origin(),graph.hash,path.size(),path.size()==1?"DIRECT":"INDIRECT",
+                        path,graph.incoming.getOrDefault(item.id(),List.of()).size(),
+                        graph.outgoing.getOrDefault(item.id(),0),assessment));
+                remaining--;
+            }
+        }
+    }
+}
