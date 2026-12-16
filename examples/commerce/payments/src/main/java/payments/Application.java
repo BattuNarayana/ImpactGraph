@@ -10,10 +10,22 @@ public class Application {
 @RestController
 @RequestMapping("/api")
 class PaymentController {
-    @PostMapping("/charge") String charge(@RequestBody String request) { return request; }
+    Billing billing;
+    @PostMapping("/charge") String charge(@RequestBody String request) { return billing.charge(request); }
     @GetMapping("/duplicate") String first() { return ""; }
     @GetMapping("/duplicate") String second() { return ""; }
     @PutMapping("/refund/{id}") void refund(@PathVariable String id) {}
     @DeleteMapping("/history") void clear(@RequestParam String key) {}
     @PatchMapping("/adjust") void adjust() {}
+}
+class Billing {
+    Pricing pricing;
+    String charge(String request) { return pricing.total(request); }
+}
+class Pricing {
+    String total(String request) { return request; }
+}
+class OrderCallback {
+    org.springframework.web.reactive.function.client.WebClient webClient;
+    void notifyOrder() { webClient.post().uri("http://orders/orders"); }
 }

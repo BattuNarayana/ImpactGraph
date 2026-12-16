@@ -19,7 +19,7 @@ public final class ArchitectureScanner {
     public record Module(String name, String directory, boolean service, List<String> evidence, List<String> classes) {}
     public record Handler(Route route, String method, String request, String response, String source) {}
     public record Client(String kind, String method, Match match) {}
-    public record Report(List<Module> modules, List<Handler> handlers, List<Client> clients, List<String> warnings) {}
+    public record Report(List<Module> modules, List<Handler> handlers, List<Client> clients, List<String> warnings, List<Invocation> invocations) {}
     private record Pending(String kind, String method, Call call) {}
     private record Unit(String file, ClassOrInterfaceDeclaration declaration) {}
     private final List<Handler> handlers = new ArrayList<>();
@@ -52,6 +52,7 @@ public final class ArchitectureScanner {
             var evidence = new ArrayList<String>();
             var units = new ArrayList<Unit>();
             var config = new TreeMap<String,String>();
+            var routes=new LinkedHashMap<Path,Map<String,String>>();
             String directory = relative(root,dir);
             for (Path f : files) {
                 String name = f.getFileName().toString();
@@ -65,10 +66,11 @@ public final class ArchitectureScanner {
                 String path = relative(root,file);
                 if (path.matches(".*resources/(application|bootstrap)[.](properties|ya?ml)")) {
                     try {
+                        var local=new TreeMap<String,String>();
                         if (path.endsWith(".properties")) {
                             var props = new Properties();
                             try (var reader = Files.newBufferedReader(file)) { props.load(reader); }
-                            props.forEach((k,v) -> config.put(k.toString(), v.toString()));
+                            props.forEach((k,v) -> local.put(k.toString(), v.toString()));
                         } else {
                             var yaml = new Yaml(new SafeConstructor(new LoaderOptions()));
                             var documents = yaml.loadAll(Files.readString(file)).iterator();
@@ -76,9 +78,11 @@ public final class ArchitectureScanner {
                             if (documents.hasNext()) flatten("",documents.next(),defaults);
                             if (defaults.containsKey("spring.config.activate.on-profile")) {
                                 warnings.add("Profile-dependent configuration: "+path);
-                            } else config.putAll(defaults);
+                            } else local.putAll(defaults);
                             if (documents.hasNext()) warnings.add("Only base YAML document used: "+path);
                         }
+                        config.putAll(local);
+                        routes.put(file,local);
                         evidence.add(path);
 
                     } catch (RuntimeException ex) { warnings.add("Unsupported configuration: "+path); }
@@ -102,9 +106,10 @@ public final class ArchitectureScanner {
             modules.add(new Module(service ? name : dir.getFileName().toString(),directory,service,evidence,units.stream()
                     .map(u -> u.declaration.getFullyQualifiedName().orElse(u.declaration.getNameAsString())).sorted().toList()));
             if (service) {
-                for (Unit unit : units) inspect(name,unit,config);
-                for (Path file : group.getValue()) if (file.getFileName().toString().matches("application[.]ya?ml"))
-                    gateway(relative(root,file), Files.readAllLines(file),config);
+                var bases=beans(units,config);
+                traceCalls(name,units);
+                for (Unit unit : units) inspect(name,unit,config,bases);
+                for(var file:routes.keySet()) gateway(name,relative(root,file),Files.readAllLines(file),routes.get(file));
             }
         }
         var ids = new HashSet<String>();
@@ -117,9 +122,11 @@ public final class ArchitectureScanner {
             var call = p.call;
             Match result = duplicates.contains(call.callerService()) || duplicates.contains(call.destination().service())
                     ? new Match(call, Resolution.AMBIGUOUS,List.of()) : match(call,endpoints);
+            if(result.resolution()==Resolution.UNRESOLVED && ids.contains(call.destination().service())
+                    && p.kind.equals("Gateway")) result=new Match(call,Resolution.SERVICE_ONLY,List.of());
             clients.add(new Client(p.kind,p.method,result));
         }
-        return new Report(modules,handlers,clients,warnings);
+        return new Report(modules,handlers,clients,warnings,invocations);
     }
 
     private static String relative(Path root, Path path) { return root.relativize(path).toString().replace('\\','/'); }
@@ -127,26 +134,216 @@ public final class ArchitectureScanner {
     private static void flatten(String key,Object value,Map<String,String> out) {
         if (key.length()>512) throw new IllegalArgumentException();
         if (value instanceof Map<?,?> map) map.forEach((k,v) -> flatten(key.isEmpty()?k.toString():key+"."+k,v,out));
-        else if (value instanceof String text) out.put(key,text);
+        else if (value instanceof List<?> list) {
+            for(int i=0;i<list.size();i++) flatten(key+"["+i+"]",list.get(i),out);
+        } else if (value instanceof String text) out.put(key,text);
     }
-    private void gateway(String file,List<String> lines,Map<String,String> config) {
-        String name = config.get("spring.application.name");
-        if (name==null || !lines.stream().anyMatch(l -> l.trim().equals("gateway:"))) return;
-        for (int i=0;i<lines.size();i++) {
-            String line=lines.get(i).trim();
-            if (line.equals("---")) break;
-            if (!line.matches("uri: +lb://[\\w.-]+")) continue;
-            String provider=line.substring(line.indexOf("//")+2);
-            String path="",verb="";
-            for(int j=i+1;j<lines.size() && !lines.get(j).contains("- id:");j++) {
-                String predicate=lines.get(j).trim();
-                if (predicate.equals("---")) break;
-                if (predicate.startsWith("- Path=")) path=predicate.substring(7);
-                if (predicate.startsWith("- Method=")) verb=predicate.substring(9);
-                if (predicate.contains("filters:")) { path=""; break; }
+    private void gateway(String service,String file,List<String> lines,Map<String,String> fields) {
+        var keys = fields.keySet().stream().filter(k -> k.matches(
+                "spring[.]cloud[.]gateway[.](server[.](webflux|webmvc)[.])?routes\\[\\d+][.]uri")).toList();
+        int cursor=0;
+        for (String key:keys) {
+            String base=key.substring(0,key.length()-3);
+            String id=fields.getOrDefault(base+"id",base);
+            String uri=fields.get(key);
+            String host=uri.matches("(lb|https?)://[\\w.-]+/?") ? uri.split("/")[2] : "?";
+            String source=file;
+            for (int i=cursor;i<lines.size();i++) {
+                if(lines.get(i).contains(uri) && lines.get(i).contains("uri")) {
+                    source+=":"+(i+1); cursor=i+1; break;
+                }
             }
-            calls.add(new Pending("Gateway","route",new Call(name,new Route(provider,verb,path),file+":"+(i+1))));
+            String incoming="", http="";
+            boolean unknown=false;
+            var filters=new ArrayList<String>();
+            for(String k:fields.keySet()) {
+                if(k.startsWith(base+"predicates[")) {
+                    String p=fields.get(k);
+                    if(p.startsWith("Path=") && incoming.isEmpty()) incoming=p.substring(5).trim();
+                    else if(p.startsWith("Method=") && http.isEmpty()) http=p.substring(7).trim();
+                    else unknown=true;
+                }
+            }
+            for(int i=0;fields.containsKey(base+"filters["+i+"]");i++)
+                filters.add(fields.get(base+"filters["+i+"]"));
+            if(fields.keySet().stream().filter(k->k.startsWith(base+"filters[")).count()!=filters.size()) unknown=true;
+            String downstream=incoming;
+            for(String filter:filters) {
+                if(filter.matches("StripPrefix=[0-9]{1,3}")) {
+                    int n=Integer.parseInt(filter.substring(12));
+                    String[] parts=downstream.split("/",-1);
+                    if(n>=parts.length) { unknown=true; break; }
+                    downstream="/"+String.join("/",Arrays.copyOfRange(parts,n+1,parts.length));
+                } else if(filter.startsWith("RewritePath=")) {
+                    String[] pair=filter.substring(12).split(",\\s*",2);
+                    // Interpret only anchored literal prefixes and one named tail. Never run imported regex.
+                    if(pair.length!=2) { unknown=true; break; }
+                    String pattern=pair[0].replaceFirst("^\\^","");
+                    String replacement=pair[1].replace("$\\{","$"+"{");
+                    int group=pattern.indexOf("(?<");
+                    if(group>=0 && pattern.substring(group).matches("[(][?]<[a-zA-Z]+>[.][*][)]")) {
+                        String prefix=pattern.substring(0,group);
+                        String token="$"+"{"+pattern.substring(group+3,pattern.indexOf('>',group))+"}";
+                        if(!prefix.matches("/[A-Za-z0-9_/-]*") || !downstream.startsWith(prefix)
+                                || !replacement.contains(token)) { unknown=true; break; }
+                        downstream=replacement.replace(token,downstream.substring(group));
+                    } else if(pattern.matches("/[A-Za-z0-9_/-]*") && downstream.startsWith(pattern)) {
+                        downstream=replacement+downstream.substring(pattern.length());
+                    } else unknown=true;
+                } else if(!filter.startsWith("CircuitBreaker=")) unknown=true;
+            }
+            if(!incoming.startsWith("/") || incoming.contains(",") || incoming.contains("*") || incoming.contains("{")) unknown=true;
+            String evidence=id+" · "+incoming+" → "+downstream+" · "+String.join(", ",filters);
+            calls.add(new Pending("Gateway",evidence,new Call(service,
+                    new Route(host,unknown?"ANY":http,downstream),source)));
         }
+    }
+
+    public record Invocation(String service,String caller,String callee,String source) {}
+    private final List<Invocation> invocations=new ArrayList<>();
+
+    private void traceCalls(String service,List<Unit> units) {
+        var types=new HashMap<String,List<Unit>>();
+        for(Unit unit:units) types.computeIfAbsent(unit.declaration.getNameAsString(),k->new ArrayList<>()).add(unit);
+        for(Unit unit:units) {
+            var cls=unit.declaration;
+            String owner=cls.getFullyQualifiedName().orElse("");
+            for(var method:cls.getMethods()) {
+                if(cls.getMethodsByName(method.getNameAsString()).size()!=1) continue;
+                for(var call:method.findAll(MethodCallExpr.class)) {
+                    if(call.findAncestor(ClassOrInterfaceDeclaration.class).orElse(null)!=cls) continue;
+                    var target=cls;
+                    String receiver=call.getScope().map(Object::toString).orElse("this");
+                    if(!receiver.equals("this")) {
+                        String field=receiver.replaceFirst("^this[.]","");
+                        if(!receiver.startsWith("this.") && (method.getParameterByName(field).isPresent()
+                                || method.findAll(com.github.javaparser.ast.body.VariableDeclarator.class).stream()
+                                .anyMatch(v->v.getNameAsString().equals(field)))) continue;
+                        var declaration=cls.getFieldByName(field);
+                        if(declaration.isEmpty()) continue;
+                        var variable=declaration.get().getVariables().stream().filter(v->v.getNameAsString().equals(field)).findFirst();
+                        if(variable.isEmpty() || !variable.get().getType().isClassOrInterfaceType()) continue;
+                        var type=variable.get().getType().asClassOrInterfaceType();
+                        var matches=types.getOrDefault(type.getNameAsString(),List.of());
+                        if(matches.size()!=1) continue;
+                        target=matches.get(0).declaration;
+                        var cu=cls.findCompilationUnit().orElseThrow();
+                        String expected=type.getNameWithScope();
+                        if(!expected.contains(".")) expected=cu.getImports().stream()
+                                .filter(i->!i.isAsterisk() && i.getName().getIdentifier().equals(type.getNameAsString()))
+                                .map(i->i.getNameAsString()).findFirst()
+                                .orElse(cu.getPackageDeclaration().map(p->p.getNameAsString()+".").orElse("")+expected);
+                        if(!target.getFullyQualifiedName().orElse("").equals(expected)) continue;
+                    }
+                    var candidates=target.getMethodsByName(call.getNameAsString());
+                    if(candidates.size()!=1 || candidates.get(0).getParameters().size()!=call.getArguments().size()) continue;
+                    invocations.add(new Invocation(service,owner+"."+method.getNameAsString(),
+                            target.getFullyQualifiedName().orElse("")+"."+call.getNameAsString(),at(unit.file,call)));
+                }
+            }
+        }
+    }
+
+    private static String configured(String value,Map<String,String> config) {
+        if(value.startsWith("$"+"{") && value.endsWith("}")) {
+            String[] parts=value.substring(2,value.length()-1).split(":",2);
+            return config.getOrDefault(parts[0],parts.length==2?parts[1]:"?");
+        }
+        return value;
+    }
+
+    private static String stringValue(Expression e,Map<String,String> values) {
+        if(e.isBinaryExpr() && e.asBinaryExpr().getOperator()==BinaryExpr.Operator.PLUS) {
+            String left=stringValue(e.asBinaryExpr().getLeft(),values);
+            String right=stringValue(e.asBinaryExpr().getRight(),values);
+            if(left.equals("?") || right.equals("?")) return left.contains("?") && !left.equals("?")?left:"?";
+            return left+right;
+        }
+        if(e.isNameExpr() || e.isFieldAccessExpr()) return values.getOrDefault(e.toString().replaceFirst("^this[.]",""),"?");
+        return literal(e);
+    }
+
+    private static String clientBase(Expression expression,Map<String,String> values) {
+        for(var step:expression.findAll(MethodCallExpr.class)) {
+            if(step.getNameAsString().matches("baseUrl|create") && step.getArguments().size()==1)
+                return stringValue(step.getArgument(0),values);
+        }
+        return "?";
+    }
+
+    private static Map<String,String> strings(ClassOrInterfaceDeclaration cls,Map<String,String> config) {
+        var values=new HashMap<String,String>();
+        for(var field:cls.getFields()) for(var v:field.getVariables()) {
+            String value=field.getAnnotationByName("Value").map(a->configured(attribute(a,"value"),config))
+                    .orElseGet(()->v.getInitializer().map(e->stringValue(e,values)).orElse("?"));
+            values.put(v.getNameAsString(),value);
+        }
+        return values;
+    }
+
+    private static Map<String,String> beans(List<Unit> units,Map<String,String> config) {
+        var bases=new HashMap<String,String>();
+        for(var unit:units) for(var method:unit.declaration.getMethods()) {
+            if(!method.isAnnotationPresent("Bean") || !method.getTypeAsString().equals("WebClient")) continue;
+            var values=strings(unit.declaration,config);
+            for(var param:method.getParameters()) param.getAnnotationByName("Value").ifPresent(a->
+                    values.put(param.getNameAsString(),configured(attribute(a,"value"),config)));
+            var returns=method.findAll(com.github.javaparser.ast.stmt.ReturnStmt.class);
+            String base=returns.size()==1?returns.get(0).getExpression().map(e->clientBase(e,values)).orElse("?"):"?";
+            bases.merge(method.getNameAsString(),base,(a,b)->"?");
+        }
+        return bases;
+    }
+
+    private void webClient(String service,Unit unit,com.github.javaparser.ast.body.MethodDeclaration method,
+                           String symbol,MethodCallExpr expr,Map<String,String> config,Map<String,String> beans) {
+        if(expr.getScope().isEmpty() || !expr.getScope().get().isMethodCallExpr()) return;
+        var request=expr.getScope().get().asMethodCallExpr();
+        if(!request.getNameAsString().matches("get|put|post|delete|patch") || request.getScope().isEmpty()) return;
+        var receiver=request.getScope().get();
+        var cls=unit.declaration;
+        var values=strings(cls,config);
+        var clients=new HashMap<String,String>();
+        for(var field:cls.getFields()) for(var v:field.getVariables()) {
+            if(!v.getTypeAsString().matches("WebClient([.]Builder)?")) continue;
+            String key=field.getAnnotationByName("Qualifier").map(a->attribute(a,"value")).orElse("");
+            String base=key.isEmpty()?(beans.size()==1?beans.values().iterator().next():"?"):beans.getOrDefault(key,"?");
+            if(v.getInitializer().isPresent()) base=clientBase(v.getInitializer().get(),values);
+            clients.put(v.getNameAsString(),base);
+        }
+        for(var constructor:cls.getConstructors()) for(var assignment:constructor.findAll(AssignExpr.class)) {
+            String target=assignment.getTarget().toString().replaceFirst("^this[.]","");
+            if(clients.containsKey(target) && assignment.getValue().isMethodCallExpr())
+                clients.put(target,clientBase(assignment.getValue(),values));
+        }
+        for(var p:method.getParameters()) {
+            values.remove(p.getNameAsString());
+            if(p.getTypeAsString().equals("WebClient")) clients.put(p.getNameAsString(),beans.size()==1?beans.values().iterator().next():"?");
+        }
+        for(var v:method.findAll(com.github.javaparser.ast.body.VariableDeclarator.class)) {
+            if(v.getBegin().orElseThrow().isAfter(expr.getBegin().orElseThrow())) continue;
+            if(v.getTypeAsString().equals("WebClient")) clients.put(v.getNameAsString(),
+                    v.getInitializer().map(e->clientBase(e,values)).orElse("?"));
+            values.put(v.getNameAsString(),v.getInitializer().map(e->stringValue(e,values)).orElse("?"));
+        }
+        for(var assignment:method.findAll(AssignExpr.class)) values.remove(assignment.getTarget().toString().replaceFirst("^this[.]",""));
+        String field=receiver.toString().replaceFirst("^this[.]","").split("[.]")[0];
+        if(!clients.containsKey(field) && !field.matches("webClient|webClientBuilder|WebClient")) return;
+        String url=stringValue(expr.getArgument(0),values);
+        String base=receiver.isMethodCallExpr()?clientBase(receiver,values):clients.getOrDefault(field,"?");
+        if(url.startsWith("/") && !url.startsWith("//") && !base.equals("?")) url=base.replaceFirst("/$","")+url;
+        boolean mutable=cls.findAll(AssignExpr.class).stream().anyMatch(a->expr.getArgument(0).toString()
+                .contains(a.getTarget().toString().replaceFirst("^this[.]","")));
+        String note=mutable?" · source default, overridable":" · static configuration";
+        if(url.contains("?") && !url.equals("?")) note+=" · query excluded";
+        String host="?", suffix="";
+        var match=java.util.regex.Pattern.compile("^(?:https?|lb)://([A-Za-z0-9_.-]+)(?::[0-9]+)?(/[^?#]*)?(?:[?#].*)?$").matcher(url);
+        if(match.matches()) {
+            host=match.group(1);
+            suffix=path(Objects.toString(match.group(2),""));
+        }
+        calls.add(new Pending("WebClient",symbol+note,new Call(service,new Route(host,
+                request.getNameAsString().toUpperCase(Locale.ROOT),suffix),at(unit.file,expr))));
     }
 
     private static String attribute(AnnotationExpr a, String... keys) {
@@ -173,7 +370,7 @@ public final class ArchitectureScanner {
         return "ANY";
     }
 
-    private void inspect(String service,Unit unit,Map<String,String> config) {
+    private void inspect(String service,Unit unit,Map<String,String> config,Map<String,String> beans) {
         var cls=unit.declaration;
         var feign=cls.getAnnotationByName("FeignClient");
         String prefix=cls.getAnnotationByName("RequestMapping").map(a -> attribute(a,"path","value")).orElse("");
@@ -204,9 +401,9 @@ public final class ArchitectureScanner {
                 if(scope.matches("(this[.])?restTemplate") && operation.matches("getForObject|getForEntity|postForObject|postForEntity|put|delete|patchForObject")) {
                     kind="RestTemplate";
                     http=operation.split("For")[0].toUpperCase(Locale.ROOT);
-                } else if(operation.equals("uri") && scope.matches("(this[.])?webClient[.](get|post|put|delete|patch)[(][)]")) {
-                    kind="WebClient";
-                    http=scope.substring(scope.lastIndexOf('.')+1,scope.length()-2).toUpperCase(Locale.ROOT);
+                } else if(operation.equals("uri")) {
+                    webClient(service,unit,method,symbol,expr,config,beans);
+                    continue;
                 } else continue;
                 call(service,kind,symbol,http,literal(expr.getArgument(0)),"",at(unit.file,expr));
             }

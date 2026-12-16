@@ -141,7 +141,12 @@ class BackendApplicationTests {
         var report = send("GET", "/" + id + "/architecture", null, 200);
         assertThat(report.get("modules").size()).isEqualTo(5);
         assertThat(report.get("handlers").size()).isEqualTo(8);
-        assertThat(report.get("clients").size()).isEqualTo(4);
+        assertThat(report.get("clients").size()).isEqualTo(5);
+        assertThat(report.get("invocations").toString()).contains("payments.Pricing.total", "payments.Billing.charge");
+        var gateway=report.get("clients").get(0);
+        assertThat(gateway.get("method").asText()).contains("StripPrefix=1");
+        assertThat(gateway.get("match").get("resolution").asText()).isEqualTo("UNIQUE_LITERAL");
+        assertThat(report.get("clients").get(4).get("match").get("resolution").asText()).isEqualTo("UNIQUE_LITERAL");
         assertThat(report.get("clients").toString()).contains("UNRESOLVED", "AMBIGUOUS", "Gateway", "OpenFeign");
         assertThat(report.get("clients").get(1).get("match").get("resolution").asText()).isEqualTo("UNIQUE_LITERAL");
     }
@@ -181,6 +186,50 @@ class BackendApplicationTests {
         assertThat(report.modules().get(0).name()).isEqualTo("consumers");
         assertThat(report.clients()).extracting(c -> c.match().resolution())
                 .containsExactly(Resolution.UNIQUE_LITERAL, Resolution.UNIQUE_LITERAL, Resolution.UNRESOLVED);
+    }
+
+    @Test
+    void distinguishesGatewayTargetsAndConfiguredClients(@TempDir Path root) throws Exception {
+        Path src=Files.createDirectories(root.resolve("caller/src/main/java"));
+        Files.writeString(src.resolve("Caller.java"), """
+                @SpringBootApplication class Caller {
+                    public static void main(String[] args) {}
+                    @Value("${target.url}") String url;
+                    @Bean WebClient orders() { return WebClient.builder().baseUrl(url).build(); }
+                    WebClient injected;
+                    static final String PATH="/items/{key}";
+                    void read(String id) {
+                        injected.get().uri(PATH, id);
+                        injected.get().uri(dynamicUrl);
+                    }
+                }
+                """);
+        var res=Files.createDirectories(root.resolve("caller/src/main/resources"));
+        Files.writeString(res.resolve("application.properties"), """
+                target.url=http://store
+                spring.cloud.gateway.routes[0].id=legacy
+                spring.cloud.gateway.routes[0].uri=lb://store
+                spring.cloud.gateway.routes[0].predicates[0]=Path=/old/state
+                spring.cloud.gateway.routes[0].predicates[1]=Method=GET
+                spring.cloud.gateway.routes[0].filters[0]=RewritePath=/old/(?<tail>.*), /${tail}
+                spring.cloud.gateway.routes[1].id=broad
+                spring.cloud.gateway.routes[1].uri=lb://store
+                spring.cloud.gateway.routes[1].predicates[0]=Path=/old/**
+                spring.cloud.gateway.routes[1].filters[0]=StripPrefix=1
+                """);
+        Path target=Files.createDirectories(root.resolve("store/src/main/java"));
+        Files.writeString(target.resolve("Store.java"), """
+                @SpringBootApplication @RestController class Store {
+                    public static void main(String[] args) {}
+                    @GetMapping("/state") String state() {return "";}
+                    @GetMapping("/items/{id}") String item() {return "";}
+                }
+                """);
+        var report = com.impactgraph.backend.scanner.ArchitectureScanner.scan(root);
+        assertThat(report.clients()).extracting(c -> c.match().resolution()).containsExactly(
+                Resolution.UNIQUE_TEMPLATE, Resolution.UNRESOLVED, Resolution.UNIQUE_LITERAL, Resolution.SERVICE_ONLY);
+        assertThat(report.clients().get(3).match().candidates()).isEmpty();
+        assertThat(report.clients().get(2).match().call().source()).endsWith("application.properties:3");
     }
 
     private JsonNode send(String method, String path, String body, int status) throws Exception {
