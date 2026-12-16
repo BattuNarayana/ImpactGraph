@@ -50,14 +50,6 @@ public class DependencyGraphService {
                 nodeRepository.findByProjectId(projectId);
         nodeRepository.deleteAll(oldNodes);
 
-        Map<String, String> classLookup = classes.stream()
-                .collect(Collectors.toMap(
-                        c -> c.className().substring(
-                                c.className().lastIndexOf('.') + 1),
-                        ClassInfo::className,
-                        (first, second) -> first
-                ));
-
         List<DependencyNode> nodes = classes.stream()
                 .map(c -> new DependencyNode(
                         projectId,
@@ -70,18 +62,10 @@ public class DependencyGraphService {
         List<DependencyEdge> edges = new ArrayList<>();
 
         for (ClassInfo c : classes) {
-            for (String dependency : c.dependencies()) {
-                String target = classLookup.get(dependency);
-
-                if (target != null) {
-                    edges.add(new DependencyEdge(
-                            projectId,
-                            c.className(),
-                            target));
-                }
+            for (String target : c.dependencies()) {
+                edges.add(new DependencyEdge(projectId, c.className(), target));
             }
         }
-
         edgeRepository.saveAll(edges);
 
         List<DependencyGraph.Node> graphNodes = classes.stream()
@@ -130,41 +114,36 @@ public class DependencyGraphService {
             Long projectId,
             String changedClass) {
 
-        List<DependencyEdge> edges =
-                edgeRepository.findByProjectId(projectId);
+        return explainImpact(projectId, changedClass).stream().map(Impact::className).toList();
+    }
 
-        // Reverse dependency lookup:
-        // if A depends on B, changing B may impact A.
-        Map<String, List<String>> dependents = edges.stream()
-                .collect(Collectors.groupingBy(
-                        DependencyEdge::getTargetClass,
-                        Collectors.mapping(
-                                DependencyEdge::getSourceClass,
-                                Collectors.toList()
-                        )
-                ));
+    // Following nextHop reconstructs one shortest saved dependency path without quadratic JSON.
+    public record Impact(String className, int distance, String classification, String nextHop) {}
 
-        List<String> impacted = new ArrayList<>();
-        java.util.Set<String> visited = new java.util.HashSet<>();
-        java.util.Queue<String> queue = new java.util.LinkedList<>();
-
+    public List<Impact> explainImpact(Long projectId, String changedClass) {
+        Map<String, Set<String>> incoming = new java.util.HashMap<>();
+        for (DependencyEdge edge : edgeRepository.findByProjectId(projectId)) {
+            incoming.computeIfAbsent(edge.getTargetClass(), key -> new java.util.TreeSet<>())
+                    .add(edge.getSourceClass());
+        }
+        List<Impact> results = new ArrayList<>();
+        Set<String> visited = new HashSet<>();
         visited.add(changedClass);
+        Queue<String> queue = new LinkedList<>();
         queue.add(changedClass);
-
+        int distance = 0;
         while (!queue.isEmpty()) {
-            String current = queue.poll();
-
-            for (String dependent :
-                    dependents.getOrDefault(current, List.of())) {
-
-                if (visited.add(dependent)) {
-                    impacted.add(dependent);
-                    queue.add(dependent);
+            distance++;
+            for (int remaining = queue.size(); remaining > 0; remaining--) {
+                String current = queue.remove();
+                for (String caller : incoming.getOrDefault(current, Set.of())) {
+                    if (!visited.add(caller)) continue;
+                    results.add(new Impact(caller, distance, distance == 1 ? "DIRECT" : "INDIRECT", current));
+                    queue.add(caller);
                 }
             }
         }
-
-        return impacted;
+        return results;
     }
     public Map<String, Object> getGraphSummary(Long projectId) {
 

@@ -15,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import com.impactgraph.backend.scanner.ArchitectureScanner;
 import java.util.List;
 import java.util.Map;
 
@@ -49,6 +50,7 @@ public class ScanController {
     ) {}
     // Import a public GitHub repository and generate its graph
 
+    @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
     @PostMapping("/github-import")
     public GitHubImportResponse importGitHubRepository(
             @RequestBody GitHubImportRequest request)
@@ -132,6 +134,17 @@ public class ScanController {
         projectService.getById(id);
 
         return graphService.findImpactedClasses(id, className);
+    }
+
+    @GetMapping("/{id}/impact/details")
+    public List<DependencyGraphService.Impact> details(@PathVariable Long id, @RequestParam String className) {
+        projectService.getById(id);
+        return graphService.explainImpact(id, className);
+    }
+
+    @GetMapping("/{id}/architecture")
+    public ArchitectureScanner.Report architecture(@PathVariable Long id) throws IOException {
+        return ArchitectureScanner.scan(Path.of(projectService.getById(id).getProjectPath()));
     }
 
     // Get graph statistics
