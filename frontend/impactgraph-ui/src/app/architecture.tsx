@@ -1,7 +1,7 @@
 import dagre from "@dagrejs/dagre";
 import { ReactFlow, Position, Background, Controls, MarkerType } from "@xyflow/react";
 import { useState } from "react";
-import { affectedServices, type Report, type Handler, type Client } from "@/lib/service-impact";
+import { affectedServices, coverage, internalPaths, isContract, type Report, type Handler, type Client } from "@/lib/service-impact";
 
 function Evidence({link}: {link:Client}) {
   const {call,candidates,resolution} = link.match;
@@ -9,7 +9,8 @@ function Evidence({link}: {link:Client}) {
   return <div className="path">
     <strong>{call.callerService} → {route.service} · {link.kind} · {route.verb} {route.path}</strong>
     <p>{link.method} · {call.source}</p>
-    {resolution !== "UNIQUE_LITERAL" && <p>{resolution} · excluded from propagation</p>}
+    {resolution==="SERVICE_ONLY" ? <p>Route to service only · no handler inferred</p> :
+      !isContract(resolution) && <p>{resolution} · excluded from propagation</p>}
     {candidates.map((endpoint,i) => <p key={i}>Handler · {endpoint.source}</p>)}
   </div>;
 }
@@ -25,9 +26,10 @@ function Topology({report, selected, paths, visit}:{
   const links=new Map<string,Client>();
   for (const link of report.clients) {
     const {resolution,call}=link.match;
-    if(resolution!=="UNIQUE_LITERAL") continue;
+    if(!isContract(resolution) && resolution!=="SERVICE_ONLY") continue;
     const key=JSON.stringify([call.callerService,call.destination.service]);
-    links.set(key,link);
+    const previous=links.get(key);
+    links.set(key,previous ? {...link,kind:[...new Set([...previous.kind.split(" + "),link.kind])].join(" + ")} : link);
     graph.setEdge(call.callerService,call.destination.service);
   }
   dagre.layout(graph);
@@ -60,27 +62,35 @@ function ServiceMap({report,focus,classes,edges}:{
 }) {
   const services=report.modules.filter(m=>m.service);
   const [selected,select]=useState(services[0]?.directory);
+  const [internal,setInternal]=useState("");
   const [endpoint,setEndpoint]=useState<Handler>();
   const [change,setChange]=useState("Removal");
   const [replacement,replace]=useState("");
   const [query,setQuery]=useState("");
   const current=services.find(m=>m.directory===selected);
-  const unresolved=report.clients.filter(c=>c.match.resolution!=="UNIQUE_LITERAL");
+  const counts=coverage(report.clients);
+  const unresolved=report.clients.filter(c=>!isContract(c.match.resolution));
+  const contracts=internalPaths(report,current?.name ?? "",internal);
   const original=change==="HTTP method change"?endpoint?.route.verb:endpoint?.route.path;
   const proposed=change==="HTTP method change"?replacement.trim().toUpperCase():replacement.trim();
   const changed=!endpoint || change==="Removal" || (proposed!==original && (change==="HTTP method change"?/^(POST|GET|PUT|DELETE|PATCH)$/.test(proposed):proposed.startsWith("/")));
-  const paths=affectedServices(changed?report.clients:[],current?.name ?? "",endpoint);
+  const paths=affectedServices(changed?report.clients:[],current?.name ?? "",internal?[...contracts.keys()]:endpoint);
   const owned=new Set(current?.classes);
   const pkg=(name:string)=>name.substring(0,name.lastIndexOf(".")) || "(default)";
   const packages=new Set(edges.filter(e=>owned.has(e.source) && pkg(e.source)!==pkg(e.target))
     .map(e=>pkg(e.source)+" → "+pkg(e.target)));
   function visit(directory:string) {
     select(directory);
+    setInternal("");
     setEndpoint(undefined);
     setQuery("");
   }
   return <>
     <div className="bar"><h2>Service map · {services.length} candidates</h2><span>Static source analysis</span></div>
+    <div className="tools flex-wrap" aria-label="Communication coverage">
+      {Object.entries(counts).map(([key,count])=><span key={key} className="path"><strong>{count}</strong> {key}</span>)}
+    </div>
+    <p className="px-4 text-sm text-slate-300">Resolved means a unique static contract. Partial means a route identifies only a service. A route and a Java call count separately.</p>
     {!!services.length && <Topology report={report} selected={selected} paths={paths} visit={visit} />}
     <div className="tools flex-wrap">
       {services.map(m=><button key={m.directory} aria-label={"Service "+m.name} aria-pressed={selected===m.directory}
@@ -96,9 +106,16 @@ function ServiceMap({report,focus,classes,edges}:{
             {current.evidence.map(e=><p key={e} className="path">{e}</p>)}
           </details>
           {report.handlers.filter(h=>h.route.service===current.name).map((h,i)=>
-            <button className="row" key={i} aria-pressed={endpoint===h} onClick={()=>setEndpoint(h)}>
+            <button className="row" key={i} aria-pressed={endpoint===h} onClick={()=>{setInternal("");setEndpoint(h);}}>
               <strong>{h.route.verb} {h.route.path}</strong><span>{h.method}</span>
             </button>)}
+          <label className="block my-4">Trace an internal change
+            <select className="w-full" aria-label="Internal change target" value={internal}
+              onChange={e=>{setEndpoint(undefined);setInternal(e.target.value);}}>
+              <option value="">Select a class</option>
+              {[...owned].map(id=><option key={id} value={id}>{id}</option>)}
+            </select>
+          </label>
           <details className="my-4"><summary>Packages and classes · {owned.size}</summary>
             <input aria-label="Filter service classes" placeholder="Class or package" value={query} onChange={e=>setQuery(e.target.value)} />
             {[...owned].filter(id=>id.toLowerCase().includes(query.toLowerCase())).slice(0,50).map(id=>
@@ -109,7 +126,19 @@ function ServiceMap({report,focus,classes,edges}:{
           {report.clients.filter(c=>c.match.call.callerService===current.name).map((link,i)=><Evidence key={i} link={link}/>)}
         </section>
         <section>
-          <h2>{endpoint?"Contract change":"Service reachability"}</h2>
+          <h2>{internal?"Potential behavior change":endpoint?"Contract change":"Service reachability"}</h2>
+          {internal && <>
+            <p className="path">{current.name} · {internal}</p>
+            <p>These handler methods can reach the selected class. A behavior change is possible even when the contract stays compatible.</p>
+            {!contracts.size && <p>No supported method path found. Dynamic calls and unresolved types can hide links.</p>}
+            {[...contracts].map(([h,steps])=><div className="path" key={h.source+h.method}>
+              <strong>{h.route.verb} {h.route.path} · {steps.length} internal calls</strong>
+              <p>{h.method} · {h.source}</p>
+              {steps.map(step=><p key={step.source+step.caller}>{step.caller} → {step.callee} · {step.source}</p>)}
+            </div>)}
+            <button className="secondary" onClick={()=>setInternal("")}>Show whole service</button>
+          </>}
+          {endpoint && <p>Withdrawing the old contract breaks requests that still require it, unless an alias or fallback serves them.</p>}
           {endpoint && <>
             <p className="path">{endpoint.route.verb} {endpoint.route.path}<br/>{endpoint.method}({endpoint.request}) → {endpoint.response}<br/>{endpoint.source}</p>
             <select aria-label="Proposed change" value={change} onChange={e=>{setChange(e.target.value);replace("");}}>
@@ -120,15 +149,16 @@ function ServiceMap({report,focus,classes,edges}:{
             <p className="my-3 text-sm">{change} may invalidate callers if the original route is withdrawn.</p>
             <button className="secondary" onClick={()=>setEndpoint(undefined)}>Show whole service</button>
           </>}
-          <p className="my-3 text-sm text-slate-300">Direct callers reference the selected {endpoint?"contract":"service"}. Longer paths suggest review only. Internal edits may leave the API compatible.</p>
+          <p className="my-3 text-sm text-slate-300">Distance counts service boundaries. {internal?"Direct consumers reference a reachable handler.":"Review direct references first."} Longer paths show service reachability only. Runtime execution is unverified.</p>
           {changed && !paths.size && <p>No matched external callers.</p>}
           {[...paths].map(([name,path])=><details open key={name} className="mb-3">
             <summary>{name} · {path.length===1?"Direct":"Indirect"} · {path.length} {path.length===1?"hop":"hops"}</summary>
+            <p className="path">{[current.name,...[...path].reverse().map(l=>l.match.call.callerService)].join(" → ")} · potential impact</p>
             {path.map((link,i)=><Evidence key={i} link={link}/>)}
           </details>)}
         </section>
       </div>}
-    <details className="inset"><summary>Unresolved communication and discovery notes ({unresolved.length+report.warnings.length})</summary>
+    <details className="inset"><summary>Partial or unresolved communication and discovery notes ({unresolved.length+report.warnings.length})</summary>
       {unresolved.map((link,i)=><Evidence link={link} key={i}/>)}
       {report.warnings.map((warning,i)=><p className="path" key={i}>{warning}</p>)}
     </details>
