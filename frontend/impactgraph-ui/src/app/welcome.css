@@ -1,59 +1,1341 @@
-.rail { overflow-y:auto; gap:22px }
-.rail nav h2 { margin:16px 12px 4px; color:#a29baa; font-size:11px; letter-spacing:.12em; text-transform:uppercase }
-.compact .rail nav h2 { display:none }
-.welcome { color:#eeeef6; overflow-wrap:anywhere }
-.welcome h1 { font-size:clamp(36px,4.25vw,74px); line-height:1.03; font-weight:600; letter-spacing:-.055em; max-width:19ch; text-wrap:balance }
-.welcome em { color:#c1adff; font-style:normal }
-.welcome h2 { font-size:23px; letter-spacing:-.035em; margin:26px 0 14px }
-.welcome h3 { font-weight:550; margin-bottom:12px }
-.welcome p,.feature span { color:#bcbac9; line-height:1.65; font-size:15px; max-width:72ch; margin:16px 0 }
-.split,.recents { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:4%; align-items:center; padding:24px 0 38px; border-bottom:1px solid #373541 }
-.recents { align-items:start; padding-top:12px }
-.actions,.recent,.pipeline,.feature { display:flex; align-items:center; gap:14px }
-.actions { margin:24px 0; flex-wrap:wrap }
-.actions button { padding:12px 16px; font-size:14px }
-.demo { container-type:inline-size; background-color:#19191f; background-image:radial-gradient(#393842 1px,transparent 1px); background-size:18px 18px; border:1px solid #373541; border-radius:18px; padding:16px }
-.demo figcaption,.demo p { color:#cec9df; font-size:13px; margin:0 }
-.diagram { position:relative; aspect-ratio:560/300 }
-.diagram svg { width:100%; height:100% }
-.diagram path { fill:none; stroke:#64616e; stroke-width:2 }
-.diagram .flowing { stroke:#bb9eff; stroke-dasharray:7 5; animation:travel 1.2s linear infinite }
-.diagram button { position:absolute; transform:translate(-50%,-50%); background:#22222b; border:1px solid #54515e; border-radius:9px; font-size:3.15cqw; width:22%; padding:1.6% 0; font-weight:550 }
-.diagram small { display:block; font-size:2.6cqw; color:#ccc5df; font-weight:400 }
-.diagram .reached { border-color:#9680dc; background:#302842 }
-.diagram button[aria-pressed=true] { background:#513793; border-color:#dfccff; box-shadow:0 0 28px #a679ff42 }
-.recent,.feature,.welcome details { border-top:1px solid #34343d; padding:15px 0; font-size:14px }
-.recent strong { flex:1; min-width:0; font-weight:500 }
-.recent button,.feature svg { color:#c5afff; flex-shrink:0 }
-.feature { width:100%; text-align:left }
-.feature strong { width:26% }
-.feature span { flex:1; margin:0 }
-.feature:hover,.recent button:hover,.pipeline button:hover { color:white; background:#24242e }
-.pipeline { margin:32px 0; flex-wrap:wrap; gap:5px }
-.pipeline button { flex:auto; background:#22222b; padding:12px; border-radius:7px; font-size:14px }
-.pipeline button[aria-pressed=true] { background:#433367; color:#eadfff }
-.welcome pre { color:#c3b7e5; border-left:2px solid #947acc; padding-left:16px }
-.welcome summary { cursor:pointer; font-size:17px }
-@keyframes travel { to { stroke-dashoffset:-24 } }
-@keyframes reveal { from { opacity:.6; transform:translateY(3px) } }
-@media(prefers-reduced-motion:no-preference) { .surface { animation:reveal .18s ease-out } }
-@media(prefers-reduced-motion:reduce) { .diagram .flowing { animation:none } }
-@media(max-width:1050px) { .rail nav h2 { display:none } }
-@media(max-width:850px) {
-  .split,.recents { grid-template-columns:1fr; gap:18px }
-  .demo { max-width:560px; width:100%; justify-self:center }
+/* ==========================================
+   01. WELCOME PAGE FOUNDATION
+========================================== */
+
+.welcome {
+  min-width: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
 }
-@media(max-width:760px) {
-  .rail { display:block; padding:10px; height:auto }
-  .rail nav { display:grid; grid-template-columns:repeat(4,1fr); margin-top:10px }
-  .rail nav button { justify-content:center; padding:9px 4px }
-  .rail nav button svg { flex-shrink:0 }
-  .feature { display:grid; grid-template-columns:20px 1fr 20px }
-  .feature strong { width:auto }
-  .feature span { grid-row:2; grid-column:2/4 }
-  .hero { padding-top:8px }
-  .actions { gap:8px }
-  .actions button { padding:10px }
-  .demo { padding:10px }
-  .welcome .metrics { grid-template-columns:repeat(3,minmax(0,1fr)) }
+
+.welcome h1 {
+  font-size: clamp(32px, 4vw, 64px);
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.055em;
+  text-wrap: balance;
+}
+
+.welcome em {
+  color: var(--accent);
+  font-style: normal;
+}
+
+.welcome h2 {
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+
+.welcome h3 {
+  font-weight: 550;
+}
+
+.welcome p {
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.section-kicker {
+  display: block;
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  line-height: 1.5;
+}
+
+/* ==========================================
+   02. DASHBOARD LAYOUT
+========================================== */
+
+.dashboard-home {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  width: 100%;
+  max-width: 1500px;
+  margin: 0 auto;
+}
+
+.dashboard-intro {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 24px;
+  padding: 14px 0 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.dashboard-intro-copy {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+
+.dashboard-intro h1 {
+  margin: 12px 0;
+  font-size: clamp(30px, 3vw, 46px);
+  letter-spacing: -0.05em;
+  line-height: 1.15;
+}
+
+.dashboard-intro p {
+  max-width: 64ch;
+  margin: 0;
+}
+
+.dashboard-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.dashboard-actions button {
+  min-height: 42px;
+  padding: 11px 15px;
+  white-space: nowrap;
+}
+
+.dashboard-actions svg {
+  flex-shrink: 0;
+}
+
+/* ==========================================
+   03. SECTION HEADINGS
+========================================== */
+
+.dashboard-section {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.dashboard-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.dashboard-section-heading h2 {
+  margin: 0;
+}
+
+.dashboard-section-heading p {
+  margin: 5px 0 0;
+  font-size: 13px;
+}
+
+/* ==========================================
+   04. WORKSPACE AVAILABILITY
+========================================== */
+
+.workspace-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--soft);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.workspace-status > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.workspace-status.available > span {
+  background: var(--success);
+}
+
+.workspace-status.loading > span {
+  background: var(--warning);
+}
+
+.workspace-status.unavailable > span {
+  background: var(--danger);
+}
+
+/* ==========================================
+   05. DASHBOARD METRIC CARDS
+========================================== */
+
+.dashboard-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.dashboard-metric-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  min-height: 166px;
+  padding: 20px;
+  gap: 12px;
+
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.metric-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+
+  background: var(--accent-background);
+  color: var(--accent);
+}
+
+.dashboard-metric-card .metric {
+  width: 100%;
+  padding: 0;
+  border: 0;
+}
+
+.dashboard-metric-card .metric-heading span {
+  font-size: 12px;
+  color: var(--soft);
+}
+
+.dashboard-metric-card .metric-value {
+  margin-top: 6px;
+  font-size: clamp(30px, 3vw, 40px);
+  line-height: 1.2;
+  font-weight: 600;
+}
+
+.dashboard-metric-card > small {
+  display: block;
+  max-width: 100%;
+  margin-top: auto;
+
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.5;
+
+  overflow-wrap: anywhere;
+}
+
+/* ==========================================
+   06. SELECTED REPOSITORY CONTEXT
+========================================== */
+
+.repository-context {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+
+  min-width: 0;
+  padding: 12px 15px;
+
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--sidebar);
+
+  font-size: 12px;
+}
+
+.repository-context > svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.repository-context > span {
+  color: var(--muted);
+}
+
+.repository-context strong {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+}
+
+.repository-context button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+
+  color: var(--accent);
+  font-size: 11px;
+}
+
+.repository-context button svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ==========================================
+   07. ANALYSIS WORKSPACE CARDS
+========================================== */
+
+.analysis-workspaces {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.analysis-workspace-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+
+  min-width: 0;
+  min-height: 205px;
+  padding: 22px;
+  gap: 10px;
+
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+
+  text-align: left;
+
+  transition:
+    background 180ms ease,
+    border-color 180ms ease,
+    transform 180ms ease;
+}
+
+.analysis-workspace-card:hover {
+  transform: translateY(-2px);
+  background: var(--panel-elevated);
+  border-color: var(--border-hover);
+}
+
+.analysis-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: 5px;
+}
+
+.analysis-card-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 42px;
+  height: 42px;
+
+  border-radius: 10px;
+  background: var(--accent-background);
+  color: var(--accent);
+}
+
+.analysis-card-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.analysis-card-arrow {
+  display: flex;
+  color: var(--muted);
+  transition: transform 180ms ease;
+}
+
+.analysis-workspace-card:hover .analysis-card-arrow {
+  transform: translateX(4px);
+  color: var(--accent);
+}
+
+.analysis-category {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1.3px;
+  color: var(--muted);
+}
+
+.analysis-workspace-card h3 {
+  font-size: 18px;
+  font-weight: 550;
+  letter-spacing: -0.025em;
+}
+
+.analysis-workspace-card p {
+  margin: 0;
+  max-width: 55ch;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.analysis-card-link {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+
+  margin-top: auto;
+  padding-top: 8px;
+
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.analysis-card-link svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Distinct visual identities for each workspace */
+
+.feature-overview .analysis-card-icon {
+  color: var(--accent);
+  background: var(--accent-background);
+}
+
+.feature-explorer .analysis-card-icon {
+  color: var(--communication);
+  background: var(--info-background);
+}
+
+.feature-impact .analysis-card-icon {
+  color: var(--warning);
+  background: var(--warning-background);
+}
+
+.feature-changes .analysis-card-icon {
+  color: var(--success);
+  background: var(--success-background);
+}
+
+/* ==========================================
+   08. DASHBOARD ACTIVITY PANELS
+========================================== */
+
+.dashboard-activity {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+.dashboard-panel {
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.dashboard-panel-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+
+  padding: 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.dashboard-panel-heading > div {
+  min-width: 0;
+}
+
+.dashboard-panel-heading h2 {
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+
+.dashboard-panel-heading p {
+  margin: 5px 0 0;
+  font-size: 12px;
+}
+
+.text-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  flex-shrink: 0;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.text-action:hover:not(:disabled) {
+  color: var(--accent-hover);
+}
+
+.text-action svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+/* ==========================================
+   09. REPOSITORY LIST
+========================================== */
+
+.repository-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.repository-list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  min-width: 0;
+  padding: 16px 20px;
+
+  border-bottom: 1px solid var(--border);
+  transition: background 150ms ease;
+}
+
+.repository-list-row:last-child {
+  border-bottom: 0;
+}
+
+.repository-list-row:hover {
+  background: var(--panel-elevated);
+}
+
+.repository-list-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+
+  border-radius: 8px;
+  background: var(--accent-background);
+  color: var(--accent);
+}
+
+.repository-list-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.repository-list-name strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.repository-list-name small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.repository-list-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+/* ==========================================
+   10. ANALYSIS HISTORY
+========================================== */
+
+.session-label {
+  color: var(--muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.analysis-history {
+  max-height: 390px;
+  overflow-y: auto;
+}
+
+.history-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.history-row:last-child {
+  border-bottom: 0;
+}
+
+.history-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+
+  border-radius: 8px;
+  background: var(--warning-background);
+  color: var(--warning);
+}
+
+.history-description {
+  flex: 1;
+  min-width: 0;
+}
+
+.history-description strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.history-description small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.latest-label {
+  display: block;
+  margin-top: 7px;
+  font-size: 10px;
+  color: var(--accent);
+}
+
+.history-count {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+  gap: 3px;
+}
+
+.history-count strong {
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-count small {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+/* ==========================================
+   11. EMPTY STATES
+========================================== */
+
+.dashboard-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+
+  min-height: 200px;
+  padding: 28px 20px;
+
+  text-align: center;
+}
+
+.dashboard-empty > svg {
+  width: 32px;
+  height: 32px;
+  color: var(--muted);
+}
+
+.dashboard-empty h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.dashboard-empty p {
+  margin: 0;
+  max-width: 35ch;
+  font-size: 12px;
+}
+
+.dashboard-empty .secondary {
+  margin-top: 4px;
+}
+
+/* ==========================================
+   12. INTERACTIVE LEARNING SECTION
+========================================== */
+
+.dashboard-learning {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 0.85fr)
+    minmax(0, 1.15fr);
+
+  align-items: center;
+  gap: 30px;
+  padding: 26px;
+
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.learning-copy {
+  min-width: 0;
+}
+
+.learning-copy h2 {
+  margin: 12px 0;
+  max-width: 25ch;
+  font-size: clamp(22px, 2.4vw, 30px);
+  line-height: 1.25;
+}
+
+.learning-copy p {
+  margin: 0 0 20px;
+  max-width: 48ch;
+  font-size: 13px;
+}
+
+/* ==========================================
+   13. INTERACTIVE DEPENDENCY DEMO
+========================================== */
+
+.demo {
+  container-type: inline-size;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: 16px;
+
+  background-color: var(--surface-inset);
+  background-image:
+    radial-gradient(var(--border) 1px, transparent 1px);
+  background-size: 18px 18px;
+
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.demo figcaption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  color: var(--soft);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.demo-indicator {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.diagram {
+  position: relative;
+  aspect-ratio: 560 / 300;
+}
+
+.diagram svg {
+  width: 100%;
+  height: 100%;
+}
+
+.diagram path {
+  fill: none;
+  stroke: var(--graph-neutral);
+  stroke-width: 2;
+}
+
+.diagram .flowing {
+  stroke: var(--warning);
+  stroke-dasharray: 7 5;
+  animation: travel 1.2s linear infinite;
+}
+
+.diagram button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+
+  width: 22%;
+  padding: 1.6% 0;
+
+  background: var(--panel-elevated);
+  border: 1px solid var(--graph-neutral);
+  border-radius: 8px;
+
+  color: var(--ink);
+  font-size: 3.15cqw;
+  font-weight: 550;
+}
+
+.diagram small {
+  display: block;
+  font-size: 2.6cqw;
+  color: var(--soft);
+  font-weight: 400;
+}
+
+.diagram .reached {
+  border-color: var(--warning);
+  background: var(--warning-background);
+}
+
+.diagram button[aria-pressed="true"] {
+  background: var(--accent-background);
+  border-color: var(--graph-origin);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--graph-origin) 20%, transparent);
+}
+
+.demo-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+
+  padding: 8px 0 14px;
+}
+
+.demo-legend span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+
+  font-size: 10px;
+  color: var(--soft);
+}
+
+.demo-legend i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+
+.legend-change {
+  background: var(--accent-background);
+  border: 1px solid var(--graph-origin);
+}
+
+.legend-reached {
+  background: var(--warning-background);
+  border: 1px solid var(--warning);
+}
+
+.legend-outside {
+  background: var(--panel-elevated);
+  border: 1px solid var(--graph-neutral);
+}
+
+.welcome .demo p {
+  margin: 0;
+  padding-top: 12px;
+
+  border-top: 1px solid var(--border);
+
+  color: var(--soft);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.demo p strong {
+  color: var(--ink);
+  font-weight: 550;
+}
+
+/* ==========================================
+   14. DASHBOARD FOOTER
+========================================== */
+
+.dashboard-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+
+  padding: 18px 0 0;
+  border-top: 1px solid var(--border);
+}
+
+.dashboard-footer > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  color: var(--soft);
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.dashboard-footer > span svg {
+  color: var(--accent);
+}
+
+.dashboard-footer p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* ==========================================
+   15. INFORMATION PAGES
+========================================== */
+
+.information-page {
+  max-width: 1250px;
+  margin: 0 auto;
+}
+
+.information-heading {
+  padding: 12px 0 24px;
+}
+
+.information-heading h1 {
+  max-width: 24ch;
+  margin: 14px 0;
+}
+
+.information-heading p {
+  max-width: 72ch;
+  margin: 12px 0;
+}
+
+.welcome .split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 30px;
+
+  padding: 24px 0 32px;
+  border-bottom: 1px solid var(--border);
+}
+
+.split > div {
+  min-width: 0;
+}
+
+.split h2 {
+  margin: 12px 0;
+  font-size: 24px;
+}
+
+.split p {
+  margin: 12px 0;
+  max-width: 60ch;
+}
+
+.welcome .actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+
+  margin: 26px 0;
+}
+
+.actions button {
+  padding: 11px 16px;
+}
+
+.information-card {
+  margin-top: 20px;
+  padding: 24px;
+
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.information-card h2 {
+  margin-bottom: 12px;
+}
+
+.information-card p + p {
+  margin-top: 10px;
+}
+
+.welcome pre {
+  margin: 16px 0;
+  padding: 16px;
+
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+
+  color: var(--accent-text);
+  font-size: 13px;
+  line-height: 1.8;
+
+  overflow-x: auto;
+}
+
+/* ==========================================
+   16. HOW IT WORKS PIPELINE
+========================================== */
+
+.pipeline {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0 24px;
+}
+
+.pipeline button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+
+  min-width: 0;
+  padding: 14px;
+
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.pipeline button small {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.pipeline button:hover {
+  background: var(--panel-elevated);
+}
+
+.pipeline button[aria-pressed="true"] {
+  background: var(--accent-background);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.pipeline button[aria-pressed="true"] small {
+  color: var(--accent);
+}
+
+.stage-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+/* ==========================================
+   17. DOCUMENTATION
+========================================== */
+
+.documentation-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.documentation-list details {
+  padding: 18px 20px;
+
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.documentation-list details[open] {
+  border-color: var(--border-hover);
+}
+
+.documentation-list summary {
+  cursor: pointer;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.documentation-list summary::marker {
+  color: var(--accent);
+}
+
+.documentation-list details p {
+  margin: 14px 0 0;
+  max-width: 85ch;
+  font-size: 13px;
+}
+
+/* ==========================================
+   18. ANIMATIONS
+========================================== */
+
+@keyframes travel {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+@keyframes dashboard-reveal {
+  from {
+    opacity: 0.7;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard-home,
+  .information-page {
+    animation: dashboard-reveal 180ms ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .diagram .flowing {
+    animation: none;
+  }
+
+  .analysis-workspace-card:hover {
+    transform: none;
+  }
+
+  .analysis-workspace-card:hover .analysis-card-arrow {
+    transform: none;
+  }
+}
+
+/* ==========================================
+   19. MEDIUM DESKTOP
+========================================== */
+
+@media (max-width: 1350px) {
+  .dashboard-activity {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dashboard-intro {
+    align-items: flex-start;
+  }
+
+  .dashboard-panel-heading {
+    align-items: center;
+  }
+}
+
+/* ==========================================
+   20. SPLIT-SCREEN RESPONSIVENESS
+========================================== */
+
+@media (max-width: 1100px) {
+  .dashboard-home {
+    gap: 26px;
+  }
+
+  .dashboard-intro {
+    gap: 18px;
+    padding-top: 4px;
+  }
+
+  .dashboard-intro-copy {
+    flex-basis: 100%;
+  }
+
+  .dashboard-metrics {
+    gap: 10px;
+  }
+
+  .dashboard-metric-card {
+    min-height: 150px;
+    padding: 15px;
+  }
+
+  .analysis-workspaces {
+    gap: 12px;
+  }
+
+  .analysis-workspace-card {
+    padding: 18px;
+  }
+
+  .dashboard-learning {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .dashboard-learning .demo {
+    max-width: 600px;
+    justify-self: center;
+  }
+
+  .pipeline {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ==========================================
+   21. SMALL WINDOWS AND TABLETS
+========================================== */
+
+@media (max-width: 850px) {
+  .welcome .split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .welcome .split .demo {
+    max-width: 560px;
+    justify-self: center;
+  }
+
+  .dashboard-section-heading {
+    align-items: flex-start;
+  }
+}
+
+/* ==========================================
+   22. MOBILE
+========================================== */
+
+@media (max-width: 760px) {
+  .dashboard-home {
+    gap: 24px;
+  }
+
+  .dashboard-intro h1 {
+    font-size: 32px;
+  }
+
+  .dashboard-intro p {
+    font-size: 13px;
+  }
+
+  .dashboard-actions {
+    width: 100%;
+  }
+
+  .dashboard-actions button {
+    flex: 1 1 auto;
+  }
+
+  .dashboard-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-metric-card:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .analysis-workspaces {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .analysis-workspace-card {
+    min-height: 185px;
+  }
+
+  .repository-list-row {
+    flex-wrap: wrap;
+    padding: 14px;
+  }
+
+  .repository-list-actions {
+    margin-left: auto;
+  }
+
+  .dashboard-panel-heading {
+    padding: 16px;
+  }
+
+  .history-row {
+    padding: 14px;
+  }
+
+  .dashboard-learning {
+    padding: 16px;
+  }
+
+  .demo {
+    padding: 10px;
+  }
+
+  .dashboard-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .information-heading h1 {
+    font-size: 34px;
+  }
+
+  .information-card {
+    padding: 18px;
+  }
+
+  .pipeline button {
+    padding: 12px;
+    font-size: 12px;
+  }
+}
+
+/* ==========================================
+   23. EXTRA SMALL WINDOWS
+========================================== */
+
+@media (max-width: 420px) {
+  .dashboard-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dashboard-metric-card {
+    min-height: 135px;
+  }
+
+  .dashboard-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .repository-list-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .repository-context button {
+    margin-left: auto;
+  }
+
+  .pipeline {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-panel-heading {
+    flex-wrap: wrap;
+  }
+
+  .session-label {
+    white-space: normal;
+  }
 }

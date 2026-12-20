@@ -1,0 +1,32 @@
+/* Dependency explorer — semantic graph styling */
+.react-flow__node .graph-card {
+  background: var(--panel-elevated);
+  border-color: var(--graph-neutral, #64748b);
+  color: var(--ink);
+}
+.react-flow__node .graph-card.root,
+.react-flow__node .graph-card.target {
+  border-color: var(--accent-strong);
+  background: var(--accent-background);
+}
+.react-flow__node .graph-card.affected:not(.target) {
+  border-color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 7%, var(--panel));
+}
+.react-flow__node .graph-card.affected.indirect:not(.target) {
+  border-color: var(--communication);
+  border-style: dashed;
+  background: color-mix(in srgb, var(--communication) 7%, var(--panel));
+}
+.react-flow__node .graph-card.target { border-style: solid; }
+.graph-card .graph-meta { color: var(--soft); }
+.graph-card .graph-label { color: var(--ink); }
+.graph-role-origin { color: var(--accent); }
+.graph-role-impact { color: var(--warning); }
+.graph-role-indirect { color: var(--communication); }
+.graph-card .graph-branch { border-color: var(--border-hover); color: var(--communication); }
+.graph-card .graph-branch:hover:not(:disabled) { background: var(--panel-elevated); }
+.graph-card .graph-more { color: var(--communication); }
+.graph-card .react-flow__handle { background: var(--soft); border-color: var(--bg); }
+.map-caption .line-key { border-color: var(--graph-neutral, #64748b); }
+.graph-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; }

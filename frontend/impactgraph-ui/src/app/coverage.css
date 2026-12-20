@@ -1,0 +1,111 @@
+/* UI-07B: Coverage and diagnostics */
+.ci-coverage { display:grid; gap:18px; min-width:0; }
+.ci-coverage h2 { font-size:17px; font-weight:600; }
+.ci-coverage-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr)); gap:10px; }
+.ci-coverage-stat { display:grid; gap:6px; padding:16px; border:1px solid var(--ci-border); background:var(--ci-inset); border-radius:10px; }
+.ci-coverage-stat span,.ci-resolution-grid span { font-size:12px; color:var(--ci-muted); }
+.ci-coverage-stat strong { font-size:25px; font-weight:600; font-variant-numeric:tabular-nums; }
+.ci-coverage-stat small,.ci-diagnostic small { font-size:11px; color:var(--ci-muted); }
+.ci-resolution-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:12px; }
+.ci-resolution-grid>div { display:grid; gap:5px; }
+.ci-resolution-bar { display:flex; height:10px; border-radius:8px; overflow:hidden; background:var(--ci-border); margin-top:5px; }
+.ci-resolution-bar .resolved { background:#62c7a5; }
+.ci-resolution-bar .partial { background:#d9ae6c; }
+.ci-resolution-bar .ambiguous { background:#b7a3ff; }
+.ci-resolution-bar .unresolved { background:#df8892; }
+.ci-diagnostic,.ci-reference { border:1px solid var(--ci-border); border-radius:9px; background:var(--ci-inset); min-width:0; }
+.ci-diagnostic>summary,.ci-reference>summary { cursor:pointer; padding:14px; font-size:13px; overflow-wrap:anywhere; }
+.ci-diagnostic>summary small { display:block; margin:5px 0 0 16px; }
+.ci-diagnostic-body { display:grid; gap:10px; padding:14px; border-top:1px solid var(--ci-border); }
+.ci-reference-filters { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:10px; }
+.ci-reference-status { display:block; color:var(--ci-muted); font-size:10px; margin-bottom:6px; }
+.ci-reference code { font-size:12px; overflow-wrap:anywhere; }
+.ci-reference>p { padding:12px 14px; border-top:1px solid var(--ci-border); font-size:12px; overflow-wrap:anywhere; }
+.ci-pagination { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; font-size:12px; }
+@media(max-width:760px){.ci-reference-filters{grid-template-columns:1fr;}}
+
+/* ==========================================
+   UI-08C — COVERAGE COLOR SYNCHRONIZATION
+========================================== */
+
+.ci-coverage-stat {
+  background: var(--ci-surface);
+
+  transition:
+    background var(--transition),
+    border-color var(--transition);
+}
+
+.ci-coverage-stat:hover {
+  border-color: var(--border-hover);
+}
+
+.ci-coverage-stat strong {
+  color: var(--ink);
+}
+
+.ci-resolution-bar {
+  background: var(--ci-border);
+}
+
+.ci-resolution-bar .resolved {
+  background: var(--ci-green);
+}
+
+.ci-resolution-bar .partial {
+  background: var(--ci-amber);
+}
+
+.ci-resolution-bar .ambiguous {
+  background: var(--ci-purple);
+}
+
+.ci-resolution-bar .unresolved {
+  background: var(--ci-red);
+}
+
+.ci-diagnostic,
+.ci-reference {
+  transition:
+    background var(--transition),
+    border-color var(--transition);
+}
+
+.ci-diagnostic:hover,
+.ci-reference:hover {
+  border-color: var(--border-hover);
+}
+
+.ci-diagnostic[open],
+.ci-reference[open] {
+  border-color: var(--border-hover);
+}
+
+.ci-diagnostic > summary:hover,
+.ci-reference > summary:hover {
+  background: var(--panel-elevated);
+  border-radius: 8px;
+}
+
+.ci-diagnostic > summary::marker,
+.ci-reference > summary::marker {
+  color: var(--ci-purple);
+}
+
+.ci-diagnostic-body {
+  background: var(--ci-surface);
+  border-radius: 0 0 8px 8px;
+}
+
+.ci-reference code {
+  color: var(--ci-purple);
+}
+
+.ci-reference-status {
+  letter-spacing: 0.6px;
+  font-weight: 550;
+}
+
+.ci-pagination {
+  color: var(--ci-muted);
+}

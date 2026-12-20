@@ -1,0 +1,24 @@
+.impact-results {display:grid;gap:18px;min-width:0;overflow-wrap:anywhere}
+.impact-caveat {color:var(--muted);font-size:13px;margin:0}
+.impact-metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.impact-stat {background:var(--panel);border:1px solid var(--border);border-top:2px solid var(--role);border-radius:var(--radius-md);padding:18px;display:grid;gap:8px}
+.impact-results .origin {--role:var(--graph-origin);--role-bg:var(--accent-background)}
+.impact-results .direct {--role:var(--graph-direct);--role-bg:var(--warning-background)}
+.impact-results .indirect {--role:var(--graph-indirect);--role-bg:var(--info-background)}
+.impact-results .unknown {--role:var(--muted);--role-bg:var(--surface-inset)}
+.impact-stat span,.impact-class small,.impact-route-node small {color:var(--muted);font-size:12px}
+.impact-stat strong {font-size:30px;color:var(--role)}
+.impact-filters {display:flex;flex-wrap:wrap;gap:8px;padding:12px;border-bottom:1px solid var(--border)}
+.impact-filters button {padding:7px 12px;border:1px solid var(--border);border-radius:7px;color:var(--soft)}
+.impact-filters button[aria-pressed=true] {background:var(--accent-background);color:var(--accent);border-color:var(--accent)}
+.impact-entry {border-bottom:1px solid var(--border)}
+.impact-entry-button {display:flex;align-items:center;text-align:left;gap:12px;width:100%;padding:14px;color:var(--ink)}
+.impact-entry-button:hover,.impact-entry-button[aria-expanded=true] {background:var(--panel-elevated)}
+.impact-class {display:grid;gap:4px;flex:1;min-width:0}
+.impact-role {color:var(--role);font-size:12px;flex-shrink:0}
+.impact-evidence {display:grid;gap:12px;padding:18px;background:var(--surface-inset);font-size:13px;color:var(--soft)}
+.impact-route {display:grid;gap:8px;max-width:640px;margin:auto;width:100%}
+.impact-route-node {display:grid;gap:4px;text-align:center;padding:12px;border:1px solid var(--role);background:var(--role-bg);border-radius:8px;color:var(--role)}
+.impact-route-node.indirect {border-style:dashed}
+.impact-route-arrow {text-align:center;color:var(--muted);font-size:12px}
+@media(max-width:650px){.impact-metrics {grid-template-columns:1fr}.impact-entry-button {flex-wrap:wrap}.impact-class {flex-basis:75%}}

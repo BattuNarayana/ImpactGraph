@@ -1,3 +1,4 @@
+import "./architecture-theme.css";
 import dagre from "@dagrejs/dagre";
 import { ReactFlow, Position, Background, Controls, MarkerType } from "@xyflow/react";
 import { useState } from "react";
@@ -24,11 +25,15 @@ function Topology({report, selected, paths, visit}:{
   const modules=report.modules.filter(m=>m.service);
   for (const m of modules) graph.setNode(m.name,{width:176,height:46});
   const links=new Map<string,Client>();
+  const resolutions=new Map<string,Set<string>>();
   for (const link of report.clients) {
     const {resolution,call}=link.match;
     if(!isContract(resolution) && resolution!=="SERVICE_ONLY") continue;
     const key=JSON.stringify([call.callerService,call.destination.service]);
     const previous=links.get(key);
+    const statuses=resolutions.get(key) ?? new Set<string>();
+    statuses.add(resolution);
+    resolutions.set(key,statuses);
     links.set(key,previous ? {...link,kind:[...new Set([...previous.kind.split(" + "),link.kind])].join(" + ")} : link);
     graph.setEdge(call.callerService,call.destination.service);
   }
@@ -36,24 +41,29 @@ function Topology({report, selected, paths, visit}:{
   const nodes=modules.map(m=>{
     const pos=graph.node(m.name);
     const active=m.directory===selected;
-    return {id:m.directory||".",position:{x:pos.x-88,y:pos.y-23},data:{label:m.name},
+    const distance=paths.get(m.name)?.length;
+    const role=active?"selected":distance===1?"direct":distance && distance>1?"indirect":"regular";
+    return {id:m.directory||".",position:{x:pos.x-88,y:pos.y-23},data:{label:<div className="architecture-node-label"><strong title={m.name}>{m.name}</strong><small>{active?"Selected service":role==="direct"?"Direct impact":role==="indirect"?`Indirect · ${distance} hops`:"Service"}</small></div>},
       sourcePosition:Position.Right,targetPosition:Position.Left,
-      style:{width:176,background:active?"#493479":"#272734",color:"#faf8ff",
-        borderColor:paths.has(m.name)?"#f3acaf":active?"#bdadff":"#59586a",borderRadius:9}};
+      className:`architecture-node ${role}`,style:{width:176,borderRadius:9}};
   });
   const edges=Array.from(links,([id,link])=>{
     const {callerService,destination}=link.match.call;
     const source=modules.find(m=>m.name===callerService)?.directory||".";
     const target=modules.find(m=>m.name===destination.service)?.directory||".";
-    return {id,source,target,label:link.kind,markerEnd:{type:MarkerType.ArrowClosed,color:"#baa1ff"},
-      style:{stroke:"#baa1ff",strokeWidth:2},labelBgStyle:{fill:"#272734"},labelStyle:{fill:"white"}};
+    const statuses=resolutions.get(id);
+    const partial=statuses?.has("SERVICE_ONLY") ?? false;
+    const mixed=partial && (statuses?.size ?? 0)>1;
+    const color=partial?"#fbbf24":"#34d399";
+    return {id,source,target,label:`${link.kind} · ${mixed?"Mixed":partial?"Service only":"Resolved"}`,markerEnd:{type:MarkerType.ArrowClosed,color},
+      style:{stroke:color,strokeWidth:2,strokeDasharray:partial?"6 4":undefined},labelBgStyle:{fill:"#191e29"},labelStyle:{fill:color,fontSize:10}};
   });
-  return <div className="h-60 bg-[#15151d]">
+  return <><div className="architecture-canvas">
     <ReactFlow nodes={nodes} edges={edges} fitView fitViewOptions={{maxZoom:1.1}}
       nodesDraggable={false} nodesConnectable={false} onNodeClick={(_,node)=>visit(node.id==="."?"":node.id)}>
-      <Background color="#393645"/><Controls showInteractive={false}/>
+      <Background color="#303747" gap={20} size={1}/><Controls showInteractive={false}/>
     </ReactFlow>
-  </div>;
+  </div><div className="architecture-legend"><span className="resolved">Resolved contract</span><span className="partial">Service-only / mixed route</span><span>Arrows: caller → destination</span><span>Unresolved links: diagnostics below</span></div></>;
 }
 
 function ServiceMap({report,focus,classes,edges}:{
@@ -90,7 +100,7 @@ function ServiceMap({report,focus,classes,edges}:{
     <div className="tools flex-wrap" aria-label="Communication coverage">
       {Object.entries(counts).map(([key,count])=><span key={key} className="path"><strong>{count}</strong> {key}</span>)}
     </div>
-    <p className="px-4 text-sm text-slate-300">Resolved means a unique static contract. Partial means a route identifies only a service. A route and a Java call count separately.</p>
+    <p className="px-4 text-sm text-[var(--soft)]">Resolved means a unique static contract. Partial means a route identifies only a service. A route and a Java call count separately.</p>
     {!!services.length && <Topology report={report} selected={selected} paths={paths} visit={visit} />}
     <div className="tools flex-wrap">
       {services.map(m=><button key={m.directory} aria-label={"Service "+m.name} aria-pressed={selected===m.directory}
@@ -149,7 +159,7 @@ function ServiceMap({report,focus,classes,edges}:{
             <p className="my-3 text-sm">{change} may invalidate callers if the original route is withdrawn.</p>
             <button className="secondary" onClick={()=>setEndpoint(undefined)}>Show whole service</button>
           </>}
-          <p className="my-3 text-sm text-slate-300">Distance counts service boundaries. {internal?"Direct consumers reference a reachable handler.":"Review direct references first."} Longer paths show service reachability only. Runtime execution is unverified.</p>
+          <p className="my-3 text-sm text-[var(--soft)]">Distance counts service boundaries. {internal?"Direct consumers reference a reachable handler.":"Review direct references first."} Longer paths show service reachability only. Runtime execution is unverified.</p>
           {changed && !paths.size && <p>No matched external callers.</p>}
           {[...paths].map(([name,path])=><details open key={name} className="mb-3">
             <summary>{name} · {path.length===1?"Direct":"Indirect"} · {path.length} {path.length===1?"hop":"hops"}</summary>

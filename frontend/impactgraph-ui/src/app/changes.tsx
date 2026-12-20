@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Background, Controls, MarkerType, Position, ReactFlow } from "@xyflow/react";
-import { Metric } from "./workspace";
+import "./changes.css";
+import "./coverage.css";
+import "./propagation-theme.css";
 
 type Commit={hash:string;author:string;timestamp:string;message:string};
 type History={branches:{name:string;hash:string}[];commits:Commit[];shallow:boolean;more:boolean};
@@ -29,36 +31,78 @@ function PathMap({item,report}:{item:Impact;report:Result}){
   const [index,select]=useState(0);
   const [step,inspect]=useState(0);
   const evidence=item.evidence[index];
-  const change=report.changes[evidence.origin-1];
-  const path=evidence.path;
+  const change=evidence ? report.changes[evidence.origin-1] : undefined;
+  const path=evidence?.path ?? [];
+  if (!evidence || !change || !path.length) return <p className="ci-empty">No dependency path available for this evidence record.</p>;
   const ids=[path[0].to,...path.map(e=>e.from)];
   const nodes=ids.map((id,i)=>({id:String(i),position:{x:0,y:i*128},
     sourcePosition:Position.Bottom,targetPosition:Position.Top,
-    data:{label:<span title={id}>{id.split("::").pop()?.split(".").pop()}</span>},
-    style:{width:245,overflowWrap:"anywhere" as const,background:i===0?"#4a357a":"#242435",
-      color:"#ffffff",borderColor:i===step+1?"#63d9de":"#9986de"}}));
+    data:{label:<div className="ci-path-label"><small>{i===0?"Change origin":i===1?"Direct path step":"Indirect path step"} · {i} {i===1?"hop":"hops"}</small><span title={id}>{id.split("::").pop()?.split(".").pop()}</span></div>},
+    className:`ci-path-node ${i===0?"origin":i===1?"direct":"indirect"} ${i===step+1?"inspected":""}`,
+    style:{width:245,overflowWrap:"anywhere" as const}}));
   const edges=path.map((e,i)=>({id:String(i),source:String(i),target:String(i+1),label:e.kind,
-    labelBgStyle:{fill:"#20202d"},labelStyle:{fill:"white"},markerEnd:{type:MarkerType.ArrowClosed,color:"#b297ff"}}));
-  return <div className="min-w-0">
+    labelBgStyle:{fill:"var(--panel-elevated)"},labelStyle:{fill:"var(--ink)"},
+    style:{stroke:i===0?"#fbbf24":"#38bdf8",strokeWidth:1.8},
+    markerEnd:{type:MarkerType.ArrowClosed,color:i===0?"#fbbf24":"#38bdf8"}}));
+  return <div className="ci-inspector"><div className="ci-inspector-content">
     <h2>{item.service || "Project"} · {item.component}</h2>
     <label>Origin and revision
       <select className="w-full" value={index} onChange={e=>{select(Number(e.target.value));inspect(0);}}>
-        {item.evidence.map((v,i)=><option key={i} value={i}>#{v.origin} · {report.changes[v.origin-1].kind} · {v.revision===report.base?"base":"target"} · {v.distance} hops</option>)}
+        {item.evidence.map((v,i)=><option key={i} value={i}>#{v.origin} · {report.changes[v.origin-1]?.kind ?? "Unknown change"} · {v.revision===report.base?"base":"target"} · {v.distance} hops</option>)}
       </select>
     </label>
     <p className="path">{change.member || change.before || change.after}<br/>{change.consequence}</p>
     <p>{evidence.assessment} · {evidence.classification} · {evidence.distance} hops</p>
     <p>{evidence.incoming} incoming and {evidence.outgoing} outgoing relationships in this revision</p>
-    <div className="h-80 bg-[#14141e]">
+    </div><div className="ci-graph">
       <ReactFlow key={index} nodes={nodes} edges={edges} fitView fitViewOptions={{maxZoom:1}}
         onNodeClick={(_,n)=>inspect(Math.max(0,Number(n.id)-1))} nodesConnectable={false} nodesDraggable={false} minZoom={0.04}>
-        <Controls showInteractive={false}/><Background color="#38344a"/>
+        <Controls showInteractive={false}/><Background color="var(--border)"/>
       </ReactFlow>
     </div>
-    <p>Arrows follow potential impact. Select a step for the underlying dependency.</p>
+    <div className="ci-path-legend"><span className="origin">Change origin</span><span className="direct">First hop</span><span className="indirect">Later hops</span></div>
+    <div className="ci-inspector-content"><p className="ci-description">Arrows follow potential impact. Select a step for the underlying dependency.</p>
     {path.map((e,i)=><button key={i} className="row" aria-pressed={step===i} onClick={()=>inspect(i)}>{i+1} · {e.kind} · {e.from}</button>)}
-    <p className="path">{path[step].from} depends on {path[step].to}<br/>{path[step].detail}<br/>{path[step].source}</p>
-  </div>;
+    <p className="ci-evidence-card">{path[step].from} depends on {path[step].to}<br/>{path[step].detail}<br/>{path[step].source}</p>
+  </div></div>;
+}
+
+function Coverage({data}:{data:Result}){
+  const [query,setQuery]=useState("");
+  const [status,setStatus]=useState("");
+  const [page,setPage]=useState(0);
+  const keys=[...new Set([...Object.keys(data.before),...Object.keys(data.after)])];
+  const labels:Record<string,string>={files:"Files scanned",bytes:"Source size",parsed:"Parsed files",components:"Components",edges:"Dependencies",services:"Microservices",endpoints:"REST endpoints",communications:"Communications",resolved:"Fully resolved",partial:"Partially resolved",ambiguous:"Ambiguous",unresolved:"Unresolved communications"};
+  const communicationKeys=["resolved","partial","ambiguous","unresolved"];
+  const format=(k:string,v:number|undefined)=>v===undefined?"—":k==="bytes"?`${(v/1024).toLocaleString(undefined,{maximumFractionDigits:1})} KiB`:v.toLocaleString();
+  const groups=new Map<string,string[]>();
+  for(const warning of data.warnings){
+    const match=warning.match(/^(Base|Target)\s*·\s*(.*)$/i);
+    const message=match?match[2]:warning;
+    groups.set(message,[...(groups.get(message)??[]),match?match[1]:"Report"]);
+  }
+  const statuses=[...new Set(data.references.map(r=>r.status))].sort((a,b)=>Number(a==="PRE_EXISTING")-Number(b==="PRE_EXISTING")||a.localeCompare(b));
+  const filtered=data.references.filter(r=>(!status||r.status===status)&&`${r.reference} ${r.source} ${r.status}`.toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>Number(a.status==="PRE_EXISTING")-Number(b.status==="PRE_EXISTING"));
+  const pages=Math.max(1,Math.ceil(filtered.length/10));
+  const current=Math.min(page,pages-1);
+  return <section className="ci-coverage">
+    <div><h2>Analysis coverage</h2><p className="ci-description">Base → target · Scope and limitations of static analysis.</p></div>
+    <div className="ci-coverage-grid">{keys.filter(k=>!communicationKeys.includes(k)).map(k=><div className="ci-coverage-stat" key={k}><span>{labels[k]??k}</span><strong>{format(k,data.after[k])}</strong><small>{data.before[k]!==undefined&&data.before[k]===data.after[k]?"Unchanged":`Base: ${format(k,data.before[k])}`}</small></div>)}</div>
+    <section className="ci-evidence-card"><h2>Communication resolution</h2><p className="ci-description">Resolution counts, not an accuracy score.</p>
+      <div className="ci-resolution-grid">{communicationKeys.filter(k=>keys.includes(k)).map(k=><div key={k}><span>{labels[k]}</span><strong>{format(k,data.before[k])} → {format(k,data.after[k])}</strong></div>)}</div>
+      {(["Base","Target"] as const).map(revision=>{const stats=revision==="Base"?data.before:data.after;const total=communicationKeys.reduce((sum,k)=>sum+(stats[k]??0),0);return <div key={revision}><small>{revision}</small>{total>0?<div className="ci-resolution-bar" role="img" aria-label={communicationKeys.map(k=>`${labels[k]}: ${format(k,stats[k])}`).join(", ")}>{communicationKeys.map(k=><span key={k} className={k} style={{width:`${(stats[k]??0)/total*100}%`}}/>)}</div>:<p className="ci-description">No communication resolution counts available.</p>}</div>;})}
+    </section>
+    <details className="ci-diagnostic"><summary>Analysis notes <small>{data.warnings.length} notes · {groups.size} distinct messages</small></summary><div className="ci-diagnostic-body">{!groups.size&&<p>No analysis notes reported.</p>}{[...groups].map(([message,revisions])=><div className="ci-evidence-card" key={message}><strong>{[...new Set(revisions)].join(" & ")}</strong><p>{message}</p></div>)}</div></details>
+    <details className="ci-diagnostic"><summary>Unbound references <small>{data.references.length} records</small></summary><div className="ci-diagnostic-body">
+      <p className="ci-description">External library and Java types may appear here. An absent reference may have been removed or resolved. These records are not necessarily defects.</p>
+      <div className="ci-reference-filters"><input aria-label="Search references" placeholder="Search component, type or source" value={query} onChange={e=>{setQuery(e.target.value);setPage(0);}}/><select aria-label="Reference status" value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}}><option value="">All statuses</option>{statuses.map(s=><option key={s} value={s}>{s.replace(/_/g," ")} ({data.references.filter(r=>r.status===s).length})</option>)}</select></div>
+      <p className="ci-description">{filtered.length} matching records</p>
+      {!filtered.length&&<p className="ci-empty">No matching references.</p>}
+      {filtered.slice(current*10,current*10+10).map((r,i)=><details className="ci-reference" key={`${current}-${i}-${r.reference}`}><summary><span className="ci-reference-status">{r.status.replace(/_/g," ")}</span><code>{r.reference}</code></summary><p>{r.source}</p></details>)}
+      {filtered.length>10&&<div className="ci-pagination"><button className="secondary" disabled={current===0} onClick={()=>setPage(current-1)}>Previous</button><span>Page {current+1} of {pages}</span><button className="secondary" disabled={current===pages-1} onClick={()=>setPage(current+1)}>Next</button></div>}
+    </div></details>
+    <p className="ci-description">Static analysis cannot guarantee complete runtime dependency detection.</p>
+  </section>;
 }
 
 function Report({data}:{data:Result}){
@@ -67,50 +111,39 @@ function Report({data}:{data:Result}){
   const [limit,more]=useState(40);
   const affected=data.impacts.filter(i=>(i.service+" "+i.component).toLowerCase().includes(filter.toLowerCase()));
   const services=new Set(data.impacts.map(i=>i.service).filter(Boolean));
-  return <>
-    <section className="metrics">
-      <Metric label="Changed files" value={data.files.length}/>
-      <Metric label="Classified changes" value={data.changes.length}/>
-      <Metric label="Potential dependents" value={data.impacts.length}/>
-    </section>
-    <p className="path">Base {data.base}<br/>Target {data.target}<br/>Original analysis · {data.elapsedMs} ms</p>
-    {data.base===data.target?<p className="notice">These commits are identical.</p>:
-      !data.changes.length && <p className="notice">No semantic changes classified. Review the files and coverage below.</p>}
-    <section className="panel p-4">
-      <h2>Potential impact · {services.size} services</h2>
-      <p>{[...services].join(" · ")}</p>
-      <p>Static reachability suggests what to review. It cannot establish runtime failure. Multiple origins are grouped by component.</p>
-      <input className="w-full my-3" aria-label="Filter affected components" placeholder="Find a service, class or endpoint" value={filter} onChange={e=>{search(e.target.value);pick(0);}}/>
-      <div className="grid gap-5 lg:grid-cols-2">
-        <div className="min-w-0 max-h-[650px] overflow-auto">
-          {!affected.length && <p>No matching dependents.</p>}
-          {affected.slice(0,limit).map((item,i)=><button className="row" key={item.component} aria-pressed={i===selected} onClick={()=>pick(i)}>
-            <strong>{item.component}</strong><span>{item.service} · {item.evidence.length} paths</span></button>)}
+  const [tab,setTab]=useState("Impact analysis");
+  const tabs=["Impact analysis","Semantic changes","Files","Relationships","Coverage"];
+  return <section className="ci-results">
+    <div className="ci-results-heading"><h2>Comparison results</h2><span className="ci-completed">Analysis completed</span></div>
+    <div className="ci-report-meta"><span>Base</span><code title={data.base}>{data.base.slice(0,9)}</code><span>→ Target</span><code title={data.target}>{data.target.slice(0,9)}</code><small>Original analysis · {data.elapsedMs} ms</small></div>
+    <div className="ci-metrics">
+      <div className="ci-metric files"><span>Changed files</span><strong>{data.files.length}</strong></div>
+      <div className="ci-metric changes"><span>Semantic changes</span><strong>{data.changes.length}</strong></div>
+      <div className="ci-metric impacts"><span>Potential dependents</span><strong>{data.impacts.length}</strong></div>
+    </div>
+    {data.base===data.target?<p className="notice">These commits are identical.</p>:!data.changes.length && <p className="notice">No semantic changes classified. Review the files and coverage below.</p>}
+    <section className="ci-panel">
+      <nav className="ci-tabs" aria-label="Comparison results">{tabs.map(t=><button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t}</button>)}</nav>
+      <div className="ci-tab-content ci-evidence-list">
+      {tab==="Impact analysis" && <>
+        <h2>Potential impact · {services.size} services</h2>
+        <p className="ci-description">{[...services].join(" · ")}</p>
+        <p className="ci-description">Static reachability suggests what to review. It cannot establish runtime failure. Multiple origins are grouped by component.</p>
+        <div className="ci-impact-layout"><div className="ci-evidence-list">
+          <input aria-label="Filter affected components" placeholder="Find a service, class or endpoint" value={filter} onChange={e=>{search(e.target.value);pick(0);}}/>
+          <div className="ci-impact-list">{!affected.length && <p className="ci-empty">No matching dependents.</p>}
+          {affected.slice(0,limit).map((item,i)=><button className="ci-impact-item" key={item.component} aria-pressed={i===selected} onClick={()=>pick(i)}><strong>{item.component}</strong><small>{item.service || "Project"} · {item.evidence.length} paths</small></button>)}</div>
           {affected.length>limit && <button className="secondary" onClick={()=>more(limit+40)}>Show more</button>}
-        </div>
-        {affected[selected] && <PathMap key={affected[selected].component} item={affected[selected]} report={data}/>}
+        </div>{affected[selected] && <PathMap key={affected[selected].component} item={affected[selected]} report={data}/>}</div>
+      </>}
+      {tab==="Semantic changes" && <><h2>Semantic changes · {data.changes.length}</h2>{!data.changes.length && <p className="ci-empty">No classified semantic changes.</p>}{data.changes.slice(0,limit).map(c=><div className="ci-evidence-card" key={c.origin}><strong>#{c.origin} · {c.kind} · {c.service}</strong><p>{c.before || "Added"} → {c.after || "Removed"}</p><code>{c.member}</code><div className="grid gap-3 sm:grid-cols-2"><div><small>Base source</small><p>{c.oldSource || "—"}</p></div><div><small>Target source</small><p>{c.newSource || "—"}</p></div></div><p>{c.consequence}</p></div>)}</>}
+      {tab==="Files" && <><h2>Changed files · {data.files.length}</h2>{!data.files.length && <p className="ci-empty">No changed files.</p>}{data.files.slice(0,limit).map((f,i)=><div className="ci-evidence-card" key={i}><strong>{f.status}</strong><code>{f.before || "—"} → {f.after || "—"}</code></div>)}</>}
+      {tab==="Relationships" && <><h2>Relationship changes · {data.relationships.length}</h2>{!data.relationships.length && <p className="ci-empty">No relationship changes.</p>}{data.relationships.slice(0,limit).map(({edge:e,operation},i)=><div className="ci-evidence-card" key={i}><strong>{operation} · {e.kind}</strong><code>{e.from} → {e.to}</code><p>{e.detail}</p><code>{e.source}</code></div>)}</>}
+      {tab==="Coverage" && <Coverage data={data}/>}
+      {(tab==="Semantic changes"?data.changes.length:tab==="Files"?data.files.length:tab==="Relationships"?data.relationships.length:0)>limit && <button className="secondary" onClick={()=>more(limit+80)}>Show more evidence</button>}
       </div>
     </section>
-    <details className="panel p-4" open><summary>Source changes · {data.changes.length}</summary>
-      {data.changes.slice(0,limit).map(c=><div className="path" key={c.origin}>
-        <strong>#{c.origin} · {c.kind} · {c.service}</strong><p>{c.before || "Added"} → {c.after || "Removed"}</p>
-        <p>{c.member}</p><p>{c.oldSource} → {c.newSource}</p>{c.consequence}</div>)}
-    </details>
-    <details className="panel p-4"><summary>File changes · {data.files.length}</summary>
-      {data.files.slice(0,limit).map((f,i)=><p key={i} className="path">{f.status} · {f.before} → {f.after}</p>)}
-    </details>
-    <details className="panel p-4"><summary>Relationship changes · {data.relationships.length}</summary>
-      {data.relationships.slice(0,limit).map(({edge:e,operation},i)=><p className="path" key={i}>{operation} · {e.kind} · {e.from} → {e.to}<br/>{e.detail} · {e.source}</p>)}
-    </details>
-    <details className="panel p-4"><summary>Coverage and limitations · {data.warnings.length} notes</summary>
-      <p>Base → target. External types are included among unbound references. An absent reference may have been removed or resolved.</p>
-      {Object.entries(data.before).map(([k,v])=><p key={k}>{k} · {v} → {data.after[k]}</p>)}
-      {data.warnings.slice(0,limit).map((w,i)=><p key={i} className="path">{w}</p>)}
-      {data.references.slice(0,limit).map((r,i)=><p className="path" key={i}>{r.status} · {r.reference} · {r.source}</p>)}
-    </details>
-    {Math.max(data.files.length,data.changes.length,data.relationships.length,data.warnings.length,data.references.length)>limit &&
-      <button className="secondary" onClick={()=>more(limit+80)}>Show more evidence</button>}
-  </>;
+  </section>;
 }
 
 export function Changes({api}:{api:string}){
@@ -174,29 +207,29 @@ export function Changes({api}:{api:string}){
         {!c && <option value={value}>{value || "Choose revision"}</option>}
         {choices?.commits.map(o=><option key={o.hash} value={o.hash}>{o.hash.slice(0,9)} · {o.message}</option>)}
       </select>
-      {c && <span className="block text-sm text-slate-300">{c.author} · {c.timestamp}<br/>{c.hash}</span>}
+      {c && <span className="ci-commit-meta"><strong>{c.message}</strong><small>{c.author} · {c.timestamp}</small><code>{c.hash}</code></span>}
     </label>;
   }
-  return <div className="grid min-w-0 gap-4 [overflow-wrap:anywhere]">
-    {busy && <p role="status" className="notice">{busy}</p>}
+  return <div className="ci-workspace">
+    {busy && <div role="status" className="ci-loading"><span className="ci-spinner" aria-hidden="true"/>{busy}</div>}
     {error && <p role="alert" className="notice error">{error} <button disabled={!!busy} onClick={()=>retry(v=>v+1)}>Retry</button></p>}
-    {history && <section className="panel grid gap-4 p-4">
-      <div className="grid gap-4 md:grid-cols-2"><label>Base branch<select aria-label="Base branch" className="w-full" value={baseTip} disabled={!!busy} onChange={e=>{show(undefined);request(undefined);setBaseHistory(undefined);basePage(0);setBase("");switchBase(e.target.value);}}>
+    {history && <section className="ci-panel">
+      <div className="ci-panel-header"><div><h2>Configure comparison</h2><p>Select the revisions to analyze.</p></div></div>
+      <div className="ci-revision-grid"><div className="ci-revision-card"><span className="ci-revision-title">BASE · BEFORE</span><label>Base branch<select aria-label="Base branch" className="w-full" value={baseTip} disabled={!!busy} onChange={e=>{show(undefined);request(undefined);setBaseHistory(undefined);basePage(0);setBase("");switchBase(e.target.value);}}>
         <option value="">Same as target</option>{history.branches.map(b=><option key={b.name} value={b.hash}>{b.name}</option>)}
-      </select></label>
-      <label>Target branch<select aria-label="Target branch" className="w-full" value={tip} disabled={!!busy} onChange={e=>{show(undefined);page(0);request(undefined);branch(e.target.value);}}>
+      </select></label>{revision("Base revision",base,setBase)}</div>
+      <div className="ci-revision-card target"><span className="ci-revision-title">TARGET · AFTER</span><label>Target branch<select aria-label="Target branch" className="w-full" value={tip} disabled={!!busy} onChange={e=>{show(undefined);page(0);request(undefined);branch(e.target.value);}}>
         <option value="">Current HEAD</option>{history.branches.map(b=><option key={b.name} value={b.hash}>{b.name}</option>)}
-      </select></label>
+      </select></label>{revision("Target revision",target,setTarget)}</div>
       </div>
-      {history.shallow && <p className="notice">Shallow repository. Only local commits are available. To extend trusted history, run git fetch --deepen=40 origin in that repository, then reopen this workspace.</p>}
+      {history.shallow && <p className="ci-warning">Shallow repository. Only local commits are available. To extend trusted history, run git fetch --deepen=40 origin in that repository, then reopen this workspace.</p>}
       {!history.commits.length && <p>No local commits.</p>}
-      <div className="grid gap-4 md:grid-cols-2">{revision("Base revision",base,setBase)}{revision("Target revision",target,setTarget)}</div>
-      <div className="tools flex-wrap">
+      <div className="ci-action-bar">
         <button className="primary" disabled={!!busy || !base || !target} onClick={()=>compare(base,target)}>Compare revisions</button>
         {baseTip && baseHistory?.more && <button className="secondary" disabled={!!busy} onClick={()=>basePage(baseOffset+50)}>Older base commits</button>}
         {history.more && <button className="secondary" disabled={!!busy} onClick={()=>{request(undefined);page(offset+50);}}>Older commits</button>}
       </div>
-      {!!saved.length && <details><summary>Saved comparisons · {saved.length}</summary>{saved.map(s=><button key={s.base+s.target} className="row" disabled={!!busy} onClick={()=>compare(s.base,s.target)}>{s.base.slice(0,9)} → {s.target.slice(0,9)} · {s.created}</button>)}</details>}
+      {!!saved.length && <details className="ci-history"><summary>Saved comparisons · {saved.length}</summary><div className="ci-history-list">{saved.map(s=><button key={s.base+s.target} className="ci-history-row" disabled={!!busy} onClick={()=>compare(s.base,s.target)}><code>{s.base.slice(0,9)} → {s.target.slice(0,9)}</code><time>{s.created}</time></button>)}</div></details>}
     </section>}
     {result && <Report key={result.base+result.target} data={result}/>}
   </div>;

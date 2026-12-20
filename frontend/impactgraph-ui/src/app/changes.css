@@ -1,0 +1,611 @@
+
+/* Change Intelligence — Visual Foundation */
+
+.ci-workspace {
+  --ci-surface: var(--panel);
+  --ci-inset: var(--bg);
+  --ci-border: var(--border);
+
+  --ci-purple: var(--accent);
+  --ci-cyan: #38bdf8;
+  --ci-amber: var(--warning);
+  --ci-green: var(--success);
+  --ci-red: var(--danger);
+  --ci-muted: var(--soft);
+
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ci-panel {
+  min-width: 0;
+  background: var(--ci-surface);
+  border: 1px solid var(--ci-border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.ci-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--ci-border);
+}
+
+.ci-panel-header h2 {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+.ci-panel-header p {
+  margin-top: 5px;
+  color: var(--ci-muted);
+  font-size: 12px;
+}
+
+.ci-revision-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding: 20px;
+}
+
+.ci-revision-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px;
+  background: var(--ci-inset);
+  border: 1px solid var(--ci-border);
+  border-radius: 10px;
+}
+
+.ci-revision-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--ci-muted);
+}
+
+.ci-revision-card select {
+  min-height: 40px;
+}
+
+.ci-revision-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.2px;
+  color: var(--ci-muted);
+}
+
+.ci-revision-card.target {
+  border-color: #55466f;
+}
+
+.ci-revision-card.target .ci-revision-title {
+  color: var(--ci-purple);
+}
+
+.ci-commit-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.ci-commit-meta code {
+  color: var(--ci-purple);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.ci-commit-meta small {
+  color: var(--ci-muted);
+  font-size: 11px;
+}
+
+.ci-warning {
+  margin: 0 20px 18px;
+  padding: 12px 15px;
+  background: #28231f;
+  border: 1px solid #493c2e;
+  border-radius: 8px;
+  color: var(--ci-amber);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.ci-warning code {
+  color: #f4d5ac;
+  overflow-wrap: anywhere;
+}
+
+.ci-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 20px;
+  border-top: 1px solid var(--ci-border);
+}
+
+.ci-action-bar .primary {
+  min-height: 42px;
+  padding: 12px 20px;
+}
+
+.ci-action-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ci-history {
+  border-top: 1px solid var(--ci-border);
+}
+
+.ci-history summary {
+  padding: 16px 20px;
+  cursor: pointer;
+  color: var(--ci-muted);
+  font-size: 13px;
+}
+
+.ci-history-list {
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.ci-history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+  padding: 13px 20px;
+  border-top: 1px solid var(--ci-border);
+  text-align: left;
+  font-size: 12px;
+}
+
+.ci-history-row:hover:not(:disabled) {
+  background: #232532;
+}
+
+.ci-history-row code {
+  color: var(--ci-purple);
+}
+
+.ci-history-row time {
+  color: var(--ci-muted);
+  font-size: 11px;
+}
+
+.ci-results {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.ci-results-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.ci-results-heading h2 {
+  font-size: 23px;
+  letter-spacing: -0.04em;
+}
+
+.ci-completed {
+  color: var(--ci-green);
+  font-size: 12px;
+}
+
+.ci-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ci-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  padding: 20px;
+  background: var(--ci-surface);
+  border: 1px solid var(--ci-border);
+  border-radius: 10px;
+}
+
+.ci-metric strong {
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ci-metric span {
+  color: var(--ci-muted);
+  font-size: 12px;
+}
+
+.ci-metric.files strong {
+  color: var(--ci-purple);
+}
+
+.ci-metric.changes strong {
+  color: var(--ci-cyan);
+}
+
+.ci-metric.impacts strong {
+  color: var(--ci-amber);
+}
+
+.ci-report-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--ci-inset);
+  border: 1px solid var(--ci-border);
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.ci-report-meta code {
+  color: var(--ci-purple);
+}
+
+.ci-report-meta small {
+  margin-left: auto;
+  color: var(--ci-muted);
+}
+
+.ci-tabs {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 0 20px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--ci-border);
+}
+
+.ci-tabs button {
+  flex-shrink: 0;
+  padding: 15px 2px;
+  border-bottom: 2px solid transparent;
+  color: var(--ci-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.ci-tabs button[aria-pressed="true"] {
+  color: var(--ci-purple);
+  border-bottom-color: var(--ci-purple);
+}
+
+.ci-tab-content {
+  min-width: 0;
+  padding: 20px;
+}
+
+.ci-impact-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  align-items: start;
+  gap: 18px;
+}
+
+.ci-impact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  max-height: 650px;
+  overflow-y: auto;
+}
+
+.ci-impact-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  width: 100%;
+  padding: 14px;
+  border: 1px solid var(--ci-border);
+  border-radius: 8px;
+  background: var(--ci-inset);
+  text-align: left;
+}
+
+.ci-impact-item:hover {
+  background: #242633;
+}
+
+.ci-impact-item[aria-pressed="true"] {
+  border-color: var(--ci-purple);
+  background: #2b253d;
+}
+
+.ci-impact-item strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.ci-impact-item small {
+  font-size: 11px;
+  color: var(--ci-muted);
+}
+
+.ci-inspector {
+  min-width: 0;
+  border: 1px solid var(--ci-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.ci-inspector-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.ci-graph {
+  height: clamp(320px, 46vh, 520px);
+  background: var(--ci-inset);
+  border-top: 1px solid var(--ci-border);
+  border-bottom: 1px solid var(--ci-border);
+}
+
+.ci-evidence-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  background: var(--ci-inset);
+  border: 1px solid var(--ci-border);
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.ci-evidence-card code {
+  color: #c6b8ef;
+  overflow-wrap: anywhere;
+}
+
+.ci-evidence-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ci-empty {
+  padding: 32px 20px;
+  text-align: center;
+  color: var(--ci-muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.ci-description {
+  color: var(--ci-muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.ci-loading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  background: var(--ci-surface);
+  border: 1px solid var(--ci-border);
+  border-radius: 9px;
+  color: var(--ci-purple);
+  font-size: 13px;
+}
+
+.ci-spinner {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border: 2px solid #494057;
+  border-top-color: var(--ci-purple);
+  border-radius: 50%;
+  animation: ci-spin 0.8s linear infinite;
+}
+
+@keyframes ci-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 1150px) {
+  .ci-impact-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ci-impact-list {
+    max-height: 320px;
+  }
+}
+
+@media (max-width: 760px) {
+  .ci-revision-grid {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px;
+  }
+
+  .ci-metrics {
+    gap: 8px;
+  }
+
+  .ci-metric {
+    padding: 12px;
+  }
+
+  .ci-metric strong {
+    font-size: 25px;
+  }
+
+  .ci-metric span {
+    font-size: 11px;
+  }
+
+  .ci-tabs {
+    padding: 0 14px;
+    gap: 16px;
+  }
+
+  .ci-tab-content {
+    padding: 14px;
+  }
+
+  .ci-action-bar {
+    padding: 14px;
+  }
+
+  .ci-warning {
+    margin: 0 14px 14px;
+  }
+
+  .ci-report-meta small {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 420px) {
+  .ci-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ci-action-bar .primary {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ci-spinner {
+    animation: none;
+  }
+}
+
+
+/* ==========================================
+   UI-08C — DESIGN SYSTEM SYNCHRONIZATION
+========================================== */
+
+.ci-revision-card.target {
+  border-color: color-mix(
+    in srgb,
+    var(--ci-purple) 40%,
+    var(--ci-border)
+  );
+}
+
+.ci-warning {
+  background: color-mix(
+    in srgb,
+    var(--ci-amber) 7%,
+    var(--ci-inset)
+  );
+
+  border-color: color-mix(
+    in srgb,
+    var(--ci-amber) 25%,
+    var(--ci-border)
+  );
+
+  color: var(--ci-amber);
+}
+
+.ci-warning code {
+  color: var(--ci-amber);
+}
+
+.ci-history-row:hover:not(:disabled),
+.ci-impact-item:hover {
+  background: var(--panel-elevated);
+}
+
+.ci-impact-item {
+  transition:
+    background var(--transition),
+    border-color var(--transition);
+}
+
+.ci-impact-item[aria-pressed="true"] {
+  background: var(--accent-background);
+  border-color: var(--ci-purple);
+}
+
+.ci-metric {
+  transition: border-color var(--transition);
+}
+
+.ci-metric:hover {
+  border-color: var(--border-hover);
+}
+
+.ci-metric.files {
+  border-top: 2px solid var(--ci-purple);
+}
+
+.ci-metric.changes {
+  border-top: 2px solid var(--ci-cyan);
+}
+
+.ci-metric.impacts {
+  border-top: 2px solid var(--ci-amber);
+}
+
+.ci-tabs button {
+  transition:
+    color var(--transition),
+    border-color var(--transition);
+}
+
+.ci-tabs button:hover {
+  color: var(--ink);
+}
+
+.ci-tabs button[aria-pressed="true"] {
+  color: var(--ci-purple);
+}
+
+.ci-evidence-card code {
+  color: var(--ci-purple);
+}
+
+.ci-spinner {
+  border-color: var(--ci-border);
+  border-top-color: var(--ci-purple);
+}
+
+.ci-history summary:hover {
+  color: var(--ink);
+}
