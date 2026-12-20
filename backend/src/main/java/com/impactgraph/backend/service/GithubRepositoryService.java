@@ -59,29 +59,35 @@ public class GithubRepositoryService {
             );
         }
 
-        Process process = new ProcessBuilder(
-                "git",
-                "clone",
-                "--depth", "40",
-                "https://github.com/" + owner + "/" + repo + ".git",
-                destination.toString()
-        )
-                .redirectErrorStream(true)
-                .start();
-
-        String output = new String(
-                process.getInputStream().readAllBytes()
-        );
-
-        int exitCode = process.waitFor();
-
-        if (exitCode != 0) {
-            throw new IOException(
-                    "Git clone failed. Check the public repository URL. "
-                            + output
-            );
+        // Publish only a complete clone. Never remove an existing project on failure.
+        Path staging = Files.createTempDirectory(repositoryRoot, ".pending-");
+        boolean complete = false;
+        try {
+            var builder = new ProcessBuilder("git", "-c", "credential.helper=", "clone",
+                    "--quiet", "--depth", "40", "--",
+                    "https://github.com/" + owner + "/" + repo + ".git", staging.toString());
+            builder.environment().put("GIT_TERMINAL_PROMPT", "0");
+            builder.redirectOutput(ProcessBuilder.Redirect.DISCARD);
+            builder.redirectError(ProcessBuilder.Redirect.DISCARD);
+            Process process = builder.start();
+            try {
+                if (!process.waitFor(120, java.util.concurrent.TimeUnit.SECONDS)) {
+                    throw new IOException("Git clone timed out. Check connectivity and repository size.");
+                }
+                if (process.exitValue() != 0) {
+                    throw new IOException("Git clone failed. Check the public repository URL and network.");
+                }
+            } finally {
+                if (process.isAlive()) {
+                    process.descendants().forEach(ProcessHandle::destroyForcibly);
+                    process.destroyForcibly().waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
+                }
+            }
+            Files.move(staging, destination);
+            complete = true;
+            return destination;
+        } finally {
+            if (!complete) org.springframework.util.FileSystemUtils.deleteRecursively(staging);
         }
-
-        return destination;
     }
 }

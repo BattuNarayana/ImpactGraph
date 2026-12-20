@@ -21,6 +21,23 @@ public final class RevisionStore {
             throw new IOException("Select a repository with a local .git directory.");
     }
 
+    /** Only managed imports or explicitly configured local source roots. */
+    public static RevisionStore authorized(Path folder,String localRoots) throws IOException {
+        Path normalized=folder.toAbsolutePath().normalize();
+        var roots=new ArrayList<Path>();
+        roots.add(Path.of("data","github-repositories"));
+        for(String value:localRoots.split(java.util.regex.Pattern.quote(File.pathSeparator))) {
+            if(!value.isBlank()) roots.add(Path.of(value.trim()));
+        }
+        for(Path entry:roots) {
+            Path root=entry.toAbsolutePath().normalize();
+            if(!normalized.startsWith(root) || !Files.isDirectory(root)) continue;
+            Path real=normalized.toRealPath();
+            if(real.startsWith(root.toRealPath())) return new RevisionStore(real);
+        }
+        throw new IOException("Git history requires a managed import or an approved local source root.");
+    }
+
     private byte[] run(String input,int limit,String... args) throws IOException {
         var command=new ArrayList<>(List.of("git","--no-pager","--no-replace-objects",
                 "-c","core.fsmonitor=false","-c","log.showSignature=false"));

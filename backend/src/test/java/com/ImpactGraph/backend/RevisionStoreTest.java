@@ -28,7 +28,9 @@ class RevisionStoreTest {
         git(repo,"commit","-m","move");
         String target=git(repo,"rev-parse","HEAD");
         Files.writeString(repo.resolve("B.java"),"unsaved");
-        var store=new RevisionStore(repo);
+        var store=RevisionStore.authorized(repo,dir.toString());
+        assertThatThrownBy(()->RevisionStore.authorized(repo,dir.resolve("other").toString()))
+            .isInstanceOf(java.io.IOException.class).hasMessageContaining("approved local source root");
         assertThat(store.history(null,0).commits()).extracting(RevisionStore.Commit::hash).containsExactly(target,base);
         assertThat(store.diff(base,target).getFirst().status()).isEqualTo("R100");
         assertThat(store.diff(target,target)).isEmpty();

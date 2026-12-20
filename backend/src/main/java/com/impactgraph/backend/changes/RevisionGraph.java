@@ -27,6 +27,7 @@ final class RevisionGraph {
     final Map<String,List<Edge>> incoming=new TreeMap<>();
     final Map<String,Integer> outgoing=new TreeMap<>();
     final List<String> warnings=new ArrayList<>();
+    final Set<String> controllers=new HashSet<>();
     final Set<String> invalid=new HashSet<>();
     final Set<String> duplicate=new HashSet<>();
     final Map<String,List<String>> byName=new HashMap<>();
@@ -172,6 +173,7 @@ final class RevisionGraph {
         duplicate.forEach(nodes::remove);
         edges.values().removeIf(e->!nodes.containsKey(e.from)||!nodes.containsKey(e.to));
         for(var e:edges.values()){
+            if(e.kind.equals("HANDLER")) controllers.add(e.to);
             incoming.computeIfAbsent(e.to,k->new ArrayList<>()).add(e);
             outgoing.merge(e.from,1,Integer::sum);
         }

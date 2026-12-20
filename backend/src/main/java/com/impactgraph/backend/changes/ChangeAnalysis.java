@@ -194,21 +194,30 @@ final class ChangeAnalysis {
 
     private void propagate(RevisionGraph graph,String id,Change change) {
         if(id.isEmpty() || remaining<=0)return;
+        // Expand each component once, but test every distinct controller call
+        // against its handlers. Retain the actual call edge in each route's path.
+        record Visit(String node,List<Edge> path,boolean handlersOnly) {}
         var visited=new HashSet<String>();
-        var queue=new ArrayDeque<String>();
-        var paths=new HashMap<String,List<Edge>>();
-        queue.add(id);visited.add(id);paths.put(id,List.of());
+        var queue=new ArrayDeque<Visit>();
+        queue.add(new Visit(id,List.of(),false));
+        visited.add(id);
         while(!queue.isEmpty() && remaining>0) {
-            String node=queue.remove();
-            for(var edge:graph.incoming.getOrDefault(node,List.of())) {
-                if(remaining<=0 || visited.contains(edge.from())) continue;
-                if(edge.kind().equals("HANDLER") && !reachesHandler(graph,edge,paths.get(node),change)) continue;
-                visited.add(edge.from());
-                var path=new ArrayList<>(paths.get(node));
+            var visit=queue.remove();
+            for(var edge:graph.incoming.getOrDefault(visit.node(),List.of())) {
+                boolean handler=edge.kind().equals("HANDLER");
+                if(remaining<=0 || (visit.handlersOnly() && !handler)) continue;
+                if(handler && !reachesHandler(graph,edge,visit.path(),change)) continue;
+                boolean first=visited.add(edge.from());
+                if(!first) {
+                    if(!edge.kind().equals("CALL") || edge.from().equals(id)
+                            || !graph.controllers.contains(edge.from())
+                            || visit.path().stream().anyMatch(e->e.from().equals(edge.from()))) continue;
+                }
+                var path=new ArrayList<>(visit.path());
                 path.add(edge);
                 if(path.size()>64) {warnings.add("Path depth limit for "+id);return;}
-                paths.put(edge.from(),path);
-                queue.add(edge.from());
+                queue.add(new Visit(edge.from(),path,!first));
+                if(!first) continue;
                 Component item=graph.nodes.get(edge.from());
                 var impact=impacts.computeIfAbsent(item.id(),key->new Impact(key,item.service(),new ArrayList<>()));
                 String assessment=path.stream().anyMatch(e->e.kind().equals("HANDLER"))?

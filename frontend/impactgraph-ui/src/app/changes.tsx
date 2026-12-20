@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Background, Controls, MarkerType, Position, ReactFlow } from "@xyflow/react";
+import { appendHistory } from "@/lib/revision-history";
 import "./changes.css";
 import "./coverage.css";
 import "./propagation-theme.css";
@@ -147,6 +148,7 @@ function Report({data}:{data:Result}){
 }
 
 export function Changes({api}:{api:string}){
+  const historyLoaded=useRef(false);
   const [history,setHistory]=useState<History>();
   const [tip,branch]=useState("");
   const [baseTip,switchBase]=useState("");
@@ -159,19 +161,28 @@ export function Changes({api}:{api:string}){
   const [pending,request]=useState<{base:string;target:string}>();
   const [result,show]=useState<Result>();
   const [error,fail]=useState("");
-  const [busy,status]=useState("Reading Git history…");
+  const [baseBusy,loadingBase]=useState(false);
+  const [baseError,failBase]=useState("");
+  const [baseAttempt,retryBase]=useState(0);
+  const [activity,status]=useState("Reading Git history…");
+  const busy=baseBusy ? "Reading base branch history." : activity;
+  const initializeTarget=useEffectEvent((data:History)=>{
+    if(!baseTip)setBase(data.commits[1]?.hash ?? "");
+    setTarget(data.commits[0]?.hash ?? "");
+  });
   const [attempt,retry]=useState(0);
   useEffect(()=>{
     if(!baseTip)return;
     const task=new AbortController();
-    read<History>(api+"/history?tip="+baseTip+"&offset="+baseOffset,AbortSignal.any([task.signal,AbortSignal.timeout(60000)]))
+    read<History>(api+"/history?tip="+baseTip.split(":")[0]+"&offset="+baseOffset,AbortSignal.any([task.signal,AbortSignal.timeout(60000)]))
       .then(data=>{
         if(task.signal.aborted)return;
-        setBaseHistory(old=>baseOffset && old?{...data,commits:[...old.commits,...data.commits]}:data);
+        setBaseHistory(old=>baseOffset && old?{...data,commits:appendHistory(old.commits,data.commits)}:data);
         if(!baseOffset)setBase(data.commits[0]?.hash ?? "");
-      }).catch(()=>{if(!task.signal.aborted)fail("Could not load the selected base branch. Retry or select another branch.");});
+      }).catch(()=>{if(!task.signal.aborted)failBase("Could not load the selected base branch. Retry or select another branch.");})
+      .finally(()=>{if(!task.signal.aborted)loadingBase(false);});
     return ()=>task.abort();
-  },[api,baseTip,baseOffset,attempt]);
+  },[api,baseTip,baseOffset,baseAttempt]);
   useEffect(()=>{
     const task=new AbortController();
     const signal=AbortSignal.any([task.signal,AbortSignal.timeout(240000)]);
@@ -184,10 +195,11 @@ export function Changes({api}:{api:string}){
           if(!task.signal.aborted)show(data);
         }else{
           status("Reading local Git history…");
-          const data=await read<History>(api+"/history?offset="+offset+(tip?"&tip="+tip:""),signal);
+          const data=await read<History>(api+"/history?offset="+offset+(tip?"&tip="+tip.split(":")[0]:""),signal);
           if(task.signal.aborted)return;
-          setHistory(old=>offset && old?{...data,commits:[...old.commits,...data.commits]}:data);
-          if(!offset){if(!baseTip)setBase(data.commits[1]?.hash ?? "");setTarget(data.commits[0]?.hash ?? "");}
+          setHistory(old=>offset && old?{...data,commits:appendHistory(old.commits,data.commits)}:data);
+          if(!offset && !historyLoaded.current)initializeTarget(data);
+          historyLoaded.current=true;
         }
         const recent=await read<Saved[]>(api+"/saved",signal);
         if(!task.signal.aborted)setSaved(recent);
@@ -197,7 +209,7 @@ export function Changes({api}:{api:string}){
     }
     void run();
     return ()=>task.abort();
-  },[api,tip,offset,pending,attempt,baseTip]);
+  },[api,tip,offset,pending,attempt]);
   function compare(a:string,b:string){show(undefined);setBase(a);setTarget(b);request({base:a,target:b});}
   function revision(label:string,value:string,choose:(v:string)=>void){
     const choices=label==="Base revision" && baseTip?baseHistory:history;
@@ -212,21 +224,22 @@ export function Changes({api}:{api:string}){
   }
   return <div className="ci-workspace">
     {busy && <div role="status" className="ci-loading"><span className="ci-spinner" aria-hidden="true"/>{busy}</div>}
+    {baseError && <p role="alert" className="notice error">{baseError} <button disabled={!!busy} onClick={()=>{loadingBase(true);failBase("");retryBase(v=>v+1);}}>Retry</button></p>}
     {error && <p role="alert" className="notice error">{error} <button disabled={!!busy} onClick={()=>retry(v=>v+1)}>Retry</button></p>}
     {history && <section className="ci-panel">
       <div className="ci-panel-header"><div><h2>Configure comparison</h2><p>Select the revisions to analyze.</p></div></div>
-      <div className="ci-revision-grid"><div className="ci-revision-card"><span className="ci-revision-title">BASE · BEFORE</span><label>Base branch<select aria-label="Base branch" className="w-full" value={baseTip} disabled={!!busy} onChange={e=>{show(undefined);request(undefined);setBaseHistory(undefined);basePage(0);setBase("");switchBase(e.target.value);}}>
-        <option value="">Same as target</option>{history.branches.map(b=><option key={b.name} value={b.hash}>{b.name}</option>)}
+      <div className="ci-revision-grid"><div className="ci-revision-card"><span className="ci-revision-title">BASE · BEFORE</span><label>Base branch<select aria-label="Base branch" className="w-full" value={baseTip} disabled={!!busy} onChange={e=>{show(undefined);request(undefined);setBaseHistory(undefined);basePage(0);failBase("");loadingBase(!!e.target.value);setBase(e.target.value?"":history.commits[1]?.hash ?? "");switchBase(e.target.value);}}>
+        <option value="">Same as target</option>{history.branches.map(b=><option key={b.name} value={b.hash+":"+b.name}>{b.name}</option>)}
       </select></label>{revision("Base revision",base,setBase)}</div>
-      <div className="ci-revision-card target"><span className="ci-revision-title">TARGET · AFTER</span><label>Target branch<select aria-label="Target branch" className="w-full" value={tip} disabled={!!busy} onChange={e=>{show(undefined);page(0);request(undefined);branch(e.target.value);}}>
-        <option value="">Current HEAD</option>{history.branches.map(b=><option key={b.name} value={b.hash}>{b.name}</option>)}
+      <div className="ci-revision-card target"><span className="ci-revision-title">TARGET · AFTER</span><label>Target branch<select aria-label="Target branch" className="w-full" value={tip} disabled={!!busy} onChange={e=>{show(undefined);page(0);request(undefined);historyLoaded.current=false;setTarget("");setHistory({...history,commits:[],more:false});if(!baseTip)setBase("");branch(e.target.value);}}>
+        <option value="">Current HEAD</option>{history.branches.map(b=><option key={b.name} value={b.hash+":"+b.name}>{b.name}</option>)}
       </select></label>{revision("Target revision",target,setTarget)}</div>
       </div>
       {history.shallow && <p className="ci-warning">Shallow repository. Only local commits are available. To extend trusted history, run git fetch --deepen=40 origin in that repository, then reopen this workspace.</p>}
       {!history.commits.length && <p>No local commits.</p>}
       <div className="ci-action-bar">
         <button className="primary" disabled={!!busy || !base || !target} onClick={()=>compare(base,target)}>Compare revisions</button>
-        {baseTip && baseHistory?.more && <button className="secondary" disabled={!!busy} onClick={()=>basePage(baseOffset+50)}>Older base commits</button>}
+        {baseTip && !baseError && baseHistory?.more && <button className="secondary" disabled={!!busy} onClick={()=>{loadingBase(true);basePage(baseOffset+50);}}>Older base commits</button>}
         {history.more && <button className="secondary" disabled={!!busy} onClick={()=>{request(undefined);page(offset+50);}}>Older commits</button>}
       </div>
       {!!saved.length && <details className="ci-history"><summary>Saved comparisons · {saved.length}</summary><div className="ci-history-list">{saved.map(s=><button key={s.base+s.target} className="ci-history-row" disabled={!!busy} onClick={()=>compare(s.base,s.target)}><code>{s.base.slice(0,9)} → {s.target.slice(0,9)}</code><time>{s.created}</time></button>)}</div></details>}
