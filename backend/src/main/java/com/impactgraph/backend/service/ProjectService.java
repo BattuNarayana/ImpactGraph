@@ -8,6 +8,8 @@ import com.impactgraph.backend.repository.DependencyEdgeRepository;
 import com.impactgraph.backend.repository.DependencyNodeRepository;
 
 import java.util.List;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.ConnectionCallback;
 
 @Service
 public class ProjectService {
@@ -17,7 +19,10 @@ public class ProjectService {
     private final DependencyEdgeRepository edges;
     private final DependencyNodeRepository nodes;
 
-    public ProjectService(ProjectRepository repository, DependencyEdgeRepository edges, DependencyNodeRepository nodes) {
+    private final JdbcTemplate db;
+
+    public ProjectService(JdbcTemplate db, ProjectRepository repository, DependencyEdgeRepository edges, DependencyNodeRepository nodes) {
+        this.db = db;
         this.edges = edges;
         this.nodes = nodes;
         this.repository = repository;
@@ -36,11 +41,35 @@ public class ProjectService {
                 .orElseThrow(() -> new RuntimeException("Project not found: " + id));
     }
 
+    // Serialize the final insert with deletion, without holding a lock during analysis.
+    private void lockProject(Long id) {
+        if (db.queryForList("SELECT id FROM projects WHERE id=? FOR UPDATE", Long.class, id).isEmpty()) {
+            throw new IllegalArgumentException("Project not found: " + id);
+        }
+    }
+
+    @Transactional
+    public void saveComparison(Long id, String base, String target, int version, String report) {
+        lockProject(id);
+        db.update("""
+                INSERT INTO impactgraph_comparisons(project_id,base_hash,target_hash,analyzer_version,report)
+                VALUES (?,?,?,?,?)
+                """, id, base, target, version, report);
+    }
+
     @Transactional
     public void delete(Long id) {
-        if (!repository.existsById(id)) {
-            throw new RuntimeException("Project not found: " + id);
-        }
+        lockProject(id);
+        // Older installations may never have opened Change Intelligence.
+        boolean installed = Boolean.TRUE.equals(db.execute((ConnectionCallback<Boolean>) connection -> {
+            var metadata = connection.getMetaData();
+            String table = metadata.storesUpperCaseIdentifiers() ? "IMPACTGRAPH_COMPARISONS" : "impactgraph_comparisons";
+            try (var rows = metadata.getTables(connection.getCatalog(), connection.getSchema(), table, null)) {
+                while (rows.next()) if (table.equals(rows.getString("TABLE_NAME"))) return true;
+                return false;
+            }
+        }));
+        if (installed) db.update("DELETE FROM impactgraph_comparisons WHERE project_id=?", id);
         edges.deleteByProjectId(id);
         nodes.deleteByProjectId(id);
         repository.deleteById(id);

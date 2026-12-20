@@ -23,6 +23,7 @@ import static com.impactgraph.backend.scanner.ServiceContracts.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(classes = BackendApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "impactgraph.history.roots=${java.io.tmpdir}",
         "spring.datasource.url=jdbc:h2:mem:impactgraph_test;DB_CLOSE_DELAY=-1",
         "spring.datasource.username=sa",
         "spring.datasource.password=",
@@ -230,6 +231,183 @@ class BackendApplicationTests {
                 Resolution.UNIQUE_TEMPLATE, Resolution.UNRESOLVED, Resolution.UNIQUE_LITERAL, Resolution.SERVICE_ONLY);
         assertThat(report.clients().get(3).match().candidates()).isEmpty();
         assertThat(report.clients().get(2).match().call().source()).endsWith("application.properties:3");
+    }
+
+    @Test
+    void comparesCommerceHistoryWithoutReplacingTheProject(@TempDir Path repo) throws Exception {
+        Path fixture=Path.of("../examples/commerce");
+        try(var files=Files.walk(fixture)){
+            for(Path file:files.filter(Files::isRegularFile).toList()){
+                Path relative=fixture.relativize(file);
+                if(relative.startsWith(".gradle"))continue;
+                Files.createDirectories(repo.resolve(relative).getParent());
+                Files.copy(file,repo.resolve(relative));
+            }
+        }
+        RevisionStoreTest.git(repo,"init","-b","main");
+        Path payment=repo.resolve("payments/src/main/java/payments/Application.java");
+        Path inventory=repo.resolve("inventory/src/main/java/inventory/Application.java");
+        Path helper=payment.resolveSibling("Store.java");
+        Files.writeString(helper,"package payments; class Store { String lookup(int id){ return \"v1\"; } void find(int key){} void find(String key){} }");
+        Path old=payment.resolveSibling("Legacy.java");
+        Files.writeString(old,"package payments; class Legacy {}");
+        // Both handler methods call Billing. A repeated call must not duplicate the path.
+        Files.writeString(payment,Files.readString(payment).replace("class Pricing {","class Pricing { Billing cycle;").replace("Billing billing;", """
+                Billing billing;
+                @PostMapping("/second") String secondCharge(@RequestBody String request) {
+                    billing.charge(request);
+                    return billing.charge(request);
+                }
+                """));
+        Path orders=repo.resolve("orders/src/main/java/orders/Application.java");
+        Files.writeString(orders,"""
+
+                @FeignClient(name="payments", path="/api")
+                interface SecondClient { @PostMapping("/second") String invoke(String request); }
+                """,java.nio.file.StandardOpenOption.APPEND);
+        String base=saveRevision(repo,"baseline");
+        String request=json.writeValueAsString(Map.of("projectName","Controlled history","language","Java","projectPath",repo.toString()));
+        String api="/"+send("POST","",request,201).get("id").asLong();
+        var graph=send("POST",api+"/graph",null,200);
+        String path=api+"/changes";
+        Files.writeString(payment,Files.readString(payment).replace("return request;", "return request.trim();"));
+        String logic=saveRevision(repo,"pricing");
+        var report=compare(path,base,logic);
+        assertThat(report.get("changes").toString()).contains("METHOD_IMPLEMENTATION","payments.Pricing");
+        assertThat(report.get("impacts").toString()).contains("payments.Billing","payments.PaymentController","orders.PaymentClient","service:gateway")
+                .doesNotContain("inventory.InventoryController","api:payments PATCH /api/adjust","api:payments DELETE /api/history");
+        assertThat(report.get("impacts").toString()).contains("api:payments POST /api/second","orders.SecondClient");
+        assertThat(report.get("impacts").toString()).doesNotContain("\"component\":\"payments::payments.Pricing\"");
+        for (var impact : report.get("impacts")) {
+            if (!impact.get("component").asText().endsWith("orders.SecondClient")) continue;
+            var paths=impact.get("evidence");
+            assertThat(paths.size()).isEqualTo(2);
+            for (var evidence : paths) {
+                var steps=evidence.get("path");
+                assertThat(steps.get(1).get("detail").asText()).contains("PaymentController.secondCharge");
+                assertThat(steps.get(2).get("from").asText()).isEqualTo("api:payments POST /api/second");
+                assertThat(steps.get(3).get("to")).isEqualTo(steps.get(2).get("from"));
+            }
+        }
+        assertThat(compare(path,base,logic)).isEqualTo(report);
+        long replica=send("POST","",request,201).get("id").asLong();
+        assertThat(compare("/"+replica+"/changes",base,logic).get("impacts")).isEqualTo(report.get("impacts"));
+        assertThat(send("GET",path+"/saved",null,200).size()).isEqualTo(1);
+        assertThat(compare(path,logic,logic).get("changes").size()).isZero();
+
+        Files.writeString(payment,Files.readString(payment).replace("class Pricing {","class Pricing {\n\n // comments only\n"));
+        String format=saveRevision(repo,"format");
+        assertThat(compare(path,logic,format).get("changes").size()).isZero();
+        Files.writeString(payment,Files.readString(payment).replace("@PostMapping(\"/charge\")","@PutMapping(\"/charge\")")
+                .replace("Billing billing;","Store store; Billing billing;"));
+        Files.writeString(helper,Files.readString(helper).replace("String lookup(int id)","String lookup(long id)").replace("v1","v2"));
+        Files.delete(old);
+        Files.move(helper,helper.resolveSibling("Data.java"));
+        String changed=saveRevision(repo,"contract and overload");
+        var contract=compare(path,format,changed);
+        assertThat(contract.get("changes").toString()).contains("HTTP_METHOD","Static contract mismatch",
+                "METHOD_SIGNATURE","CLASS_REMOVED","DEPENDENCY_ADDED").doesNotContain("find(");
+        assertThat(contract.get("references").toString()).contains("NEW","PRE_EXISTING");
+        assertThat(contract.get("files").toString()).contains("Store.java","Data.java");
+        assertThat(contract.get("impacts").toString()).contains(format,changed);
+        Files.writeString(payment,Files.readString(payment).replace("@PutMapping(\"/charge\")","").replace("Store store;",""));
+        String deleted=saveRevision(repo,"removal");
+        assertThat(compare(path,changed,deleted).get("changes").toString()).contains("ENDPOINT_REMOVED","DEPENDENCY_REMOVED");
+        Files.writeString(inventory,Files.readString(inventory).replace("return \"\";","return \"stock\";"));
+        String unrelated=saveRevision(repo,"unrelated");
+        assertThat(compare(path,deleted,unrelated).get("impacts").toString()).doesNotContain("orders.PaymentClient");
+        Files.writeString(inventory,"class broken {");
+        Files.writeString(repo.resolve("notes.txt"),"unclassified");
+        String broken=saveRevision(repo,"bad syntax");
+        var partial=compare(path,unrelated,broken);
+        assertThat(partial.get("warnings").toString()).contains("Unparsed Java","File metadata only");
+        assertThat(partial.get("changes").toString()).doesNotContain("CLASS_REMOVED");
+        assertThat(send("GET",path+"/history",null,200).get("commits").size()).isEqualTo(7);
+        send("POST",path+"/compare",json.writeValueAsString(Map.of("base","HEAD","target",base)),400);
+        assertThat(send("GET",api+"/graph",null,200).get("nodes").size()).isEqualTo(graph.get("nodes").size());
+        assertThat(RevisionStoreTest.git(repo,"status","--porcelain")).isEmpty();
+    }
+
+    private String saveRevision(Path root,String message) throws Exception {
+        RevisionStoreTest.git(root,"add",".");
+        RevisionStoreTest.git(root,"commit","-m",message);
+        return RevisionStoreTest.git(root,"rev-parse","HEAD");
+    }
+    private JsonNode compare(String path,String base,String target) throws Exception {
+        return send("POST",path+"/compare",json.writeValueAsString(Map.of("base",base,"target",target)),200);
+    }
+
+    @Test
+    void distinguishesMovesRenamesSignaturesAndUnsupportedFiles(@TempDir Path repo) throws Exception {
+        RevisionStoreTest.git(repo,"init","-b","main");
+        Path old=repo.resolve("Old.java");
+        Path api=repo.resolve("Api.java");
+        Files.writeString(old,"package api; class Old { int value; void handle() {} }");
+        Files.writeString(api,"package api; class A { int n; A(int n){} int foo(int i){return 1;} void foo(String s){} }");
+        String first=saveRevision(repo,"first");
+        Files.writeString(old,"package api; class New { int value; void handle() {} }");
+        Files.writeString(api,"package api; class A extends Base implements Task { long n; A(long n){} @Deprecated long foo(int i){return 1;} void foo(String s){} }");
+        String second=saveRevision(repo,"shape");
+        Files.move(api,repo.resolve("RenamedFile.java"));
+        String third=saveRevision(repo,"move");
+        Files.writeString(repo.resolve("readme.md"),"text");
+        String last=saveRevision(repo,"docs");
+        var request=json.writeValueAsString(Map.of("projectName","Ast","language","Java","projectPath",repo.toString()));
+        String path="/"+send("POST","",request,201).get("id").asLong()+"/changes";
+        var shape=compare(path,first,second);
+        assertThat(shape.get("changes").toString()).contains("CLASS_RENAME_CANDIDATE","INHERITANCE_OR_INTERFACE",
+                "CONSTRUCTOR_SIGNATURE","FIELD_TYPE","RETURN_TYPE","ANNOTATIONS_OR_MODIFIERS").doesNotContain("foo(String)");
+        var moved=compare(path,second,third);
+        assertThat(moved.get("files").get(0).get("status").asText()).isEqualTo("R100");
+        assertThat(moved.get("changes").size()).isZero();
+        var docs=compare(path,third,last);
+        assertThat(docs.get("changes").size()).isZero();
+        assertThat(docs.get("warnings").toString()).contains("File metadata only");
+        send("POST",path+"/compare",json.writeValueAsString(Map.of("base","b".repeat(40),"target",last)),400);
+    }
+
+    @Autowired private com.impactgraph.backend.service.ProjectService projects;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate db;
+    @Autowired private org.springframework.transaction.PlatformTransactionManager transactions;
+
+    @Test void deletionIsAtomicAcrossVersionsAndIsolatedByProject(@TempDir Path repo) throws Exception {
+        RevisionStoreTest.git(repo,"init","-b","main");
+        Files.writeString(repo.resolve("A.java"),"class A { B b; } class B {}");
+        String hash=saveRevision(repo,"single");
+        String body=json.writeValueAsString(Map.of("projectName","Lifecycle","language","Java","projectPath",repo.toString()));
+        long id=send("POST","",body,201).get("id").asLong();
+        long other=send("POST","",body,201).get("id").asLong();
+        for(long key:List.of(id,other)){
+            send("POST","/"+key+"/graph",null,200);
+            compare("/"+key+"/changes",hash,hash);
+            projects.saveComparison(key,hash,hash,1,"historical");
+        }
+        var original=ownedRecords(id);
+        var unrelated=ownedRecords(other);
+        assertThat(original).containsExactly(1,2,1,2);
+        var tx=new org.springframework.transaction.support.TransactionTemplate(transactions);
+        org.assertj.core.api.Assertions.assertThatThrownBy(()->tx.executeWithoutResult(status->{
+            projects.delete(id);
+            assertThat(ownedRecords(id).getLast()).isZero();
+            throw new IllegalStateException("injected rollback");
+        })).hasMessage("injected rollback");
+        assertThat(ownedRecords(id)).isEqualTo(original);
+        projects.delete(id);
+        assertThat(ownedRecords(id)).containsOnly(0);
+        org.assertj.core.api.Assertions.assertThatThrownBy(()->projects.delete(id))
+            .isInstanceOf(IllegalArgumentException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(()->projects.saveComparison(id,hash,hash,1,"late"))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThat(ownedRecords(id)).containsOnly(0);
+        assertThat(ownedRecords(other)).isEqualTo(unrelated);
+        assertThat(db.queryForObject("SELECT report FROM impactgraph_comparisons WHERE project_id=? AND analyzer_version=1",
+            String.class,other)).isEqualTo("historical");
+    }
+
+    private List<Integer> ownedRecords(long id) {
+        return List.of("projects","dependency_nodes","dependency_edges","impactgraph_comparisons").stream()
+            .map(table->db.queryForObject("SELECT COUNT(*) FROM "+table+" WHERE "+
+                (table.equals("projects")?"id":"project_id")+"=?",Integer.class,id)).toList();
     }
 
     private JsonNode send(String method, String path, String body, int status) throws Exception {

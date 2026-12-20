@@ -1,0 +1,31 @@
+/* Revision-aware propagation visualization */
+.ci-graph .react-flow__node.ci-path-node {
+  --path-color: var(--accent-strong);
+  background: var(--accent-background);
+  color: var(--ink);
+  border: 1.5px solid var(--path-color);
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+.ci-graph .react-flow__node.ci-path-node.direct {
+  --path-color: var(--warning);
+  background: var(--warning-background);
+}
+.ci-graph .react-flow__node.ci-path-node.indirect {
+  --path-color: var(--communication);
+  background: var(--info-background);
+  border-style: dashed;
+}
+.ci-graph .react-flow__node.ci-path-node.inspected {
+  outline: 2px solid var(--path-color);
+  outline-offset: 3px;
+}
+.ci-path-label { display:grid; gap:6px; text-align:center; }
+.ci-path-label small { color:var(--path-color); font-size:10px; font-weight:600; }
+.ci-path-label span { font-size:13px; font-weight:550; }
+.ci-path-legend { display:flex; flex-wrap:wrap; gap:14px; padding:12px 16px; border-bottom:1px solid var(--border); font-size:11px; }
+.ci-path-legend span::before { content:""; display:inline-block; width:8px; height:8px; border:1px solid currentColor; border-radius:2px; margin-right:6px; }
+.ci-path-legend .origin { color:var(--accent-strong); }
+.ci-path-legend .direct { color:var(--warning); }
+.ci-path-legend .indirect { color:var(--communication); }
+.ci-inspector-content .row[aria-pressed="true"] { background:var(--accent-background); outline:1px solid var(--accent-border); outline-offset:-1px; }

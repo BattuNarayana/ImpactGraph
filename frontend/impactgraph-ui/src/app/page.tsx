@@ -19,7 +19,10 @@ import {
   type Viewport,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import "./graph-theme.css";
+import "./impact.css";
 import { Workspace, views, Metric, Icon, type View } from "./workspace";
+import { Changes } from "./changes";
 import { Welcome, type Analysis } from "./welcome";
 import { Architecture } from "./architecture";
 import dagre from "@dagrejs/dagre";
@@ -163,23 +166,23 @@ function normalizeImpacted(data: unknown): string[] {
 const CustomNetworkNode = ({ id, data }: NodeProps<ImpactGraphNode>) => (
   <div className={`graph-card w-[216px] rounded-lg border px-3 py-2 ${data.root ? "root" : ""} ${data.isSelected ? "target" : data.isImpacted ? "affected" : ""} ${(data.distance ?? 0) > 1 ? "indirect" : ""}`}>
     <Handle type="target" position={Position.Left} />
-    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+    <div className="flex items-center justify-between gap-2 text-[11px] graph-meta">
       <span>{data.root ? "Focus class" : "Class"}</span>
-      {data.isSelected ? <span className="text-amber-300">Impact target</span> : data.isImpacted ? <span className="text-rose-300">{data.distance === 1 ? "Direct" : data.distance ? "Indirect" : "Affected"}</span> : null}
+      {data.isSelected ? <span className="graph-role-origin">Impact target</span> : data.isImpacted ? <span className={`graph-role-impact ${data.distance !== undefined && data.distance > 1 ? "graph-role-indirect" : ""}`}>{data.distance === 1 ? "Direct" : data.distance ? "Indirect" : "Affected"}</span> : null}
     </div>
-    <p title={[id, data.filePath].filter(Boolean).join(" · ")} className="truncate text-sm font-semibold text-white">{data.label}</p>
+    <p title={[id, data.filePath].filter(Boolean).join(" · ")} className="truncate text-sm font-semibold graph-label">{data.label}</p>
     <div className="nodrag nopan mt-2 flex flex-wrap gap-1">
       {data.branches?.map(({ direction, total, shown }) => {
         const label = direction === "dependencies" ? "Uses" : "Used by";
         return <React.Fragment key={direction}>
           <button type="button" aria-label={`${shown ? "Collapse" : "Expand"} ${direction} of ${id}`}
             aria-expanded={shown > 0} disabled={!total}
-            className="rounded border border-slate-600 px-1.5 py-1 text-[11px] text-cyan-200 hover:bg-slate-700 disabled:opacity-40"
+            className="graph-branch rounded border px-1.5 py-1 text-[11px] disabled:opacity-40"
             onClick={(event) => { event.stopPropagation(); data.toggleBranch?.(direction); }}>
             {shown ? "−" : "+"} {label} {total}
           </button>
           {shown > 0 && shown < total && <button type="button" aria-label={`More ${direction} of ${id}`}
-            className="text-xs text-cyan-300" onClick={(event) => { event.stopPropagation(); data.toggleBranch?.(direction, true); }}>More</button>}
+            className="text-xs graph-more" onClick={(event) => { event.stopPropagation(); data.toggleBranch?.(direction, true); }}>More</button>}
         </React.Fragment>;
       })}
     </div>
@@ -343,9 +346,9 @@ export default function Home() {
         source: item.source,
         target: item.target,
         animated: false,
-        markerEnd: { type: MarkerType.ArrowClosed, color: "#a79ac9" },
+        markerEnd: { type: MarkerType.ArrowClosed, color: "#94a3b8" },
         style: {
-          stroke: "#a79ac9",
+          stroke: "#94a3b8",
           strokeWidth: 1.6,
         },
       }));
@@ -617,6 +620,7 @@ export default function Home() {
   const [compact, setCompact] = useState(false);
   const [repoFilter, setRepoFilter] = useState("");
   const [resultLimit, setResultLimit] = useState(25);
+  const [impactFilter, setImpactFilter] = useState("all");
   const [pathId, setPathId] = useState("");
   const project = projects.find(p => p.id === activeProjectId);
   const details = inspector ? nodeById.get(inspector) : undefined;
@@ -636,6 +640,7 @@ export default function Home() {
     if (busy || !id) return;
     setSelectedClass(id);
     setResultLimit(25);
+    setImpactFilter("all");
     setPathId("");
     setView("impact");
     void analyzeImpact(id);
@@ -654,6 +659,18 @@ export default function Home() {
       setAttempt(n => n + 1);
     }}>Retry connection</button>
   </div> : null;
+  if (view === "changes") return <Workspace view={view} navigate={setView} collapsed={compact} toggle={()=>setCompact(!compact)} project={project?.projectName || "Workspace"}>
+    <div className="surface">
+      <div className="page-heading"><div><h1>Change Intelligence</h1><p>Compare committed source and trace potential consequences across both revisions.</p></div></div>
+      {connection}
+      <label className="block my-4">Repository
+        <select className="w-full" aria-label="Comparison repository" value={activeProjectId ?? ""} disabled={busy} onChange={e=>changeProject(Number(e.target.value))}>
+          {projects.map(p=><option key={p.id} value={p.id}>{p.projectName}</option>)}
+        </select>
+      </label>
+      {API ? <Changes key={API} api={API+"/changes"}/> : !listError && !loadingProjects && <button className="primary" onClick={()=>setView("repositories")}>Import a repository</button>}
+    </div>
+  </Workspace>;
   if (view === "dashboard" || view === "guide" || view === "about" || view === "docs") {
     return <Workspace view={view} navigate={setView} collapsed={compact} toggle={() => setCompact(!compact)}
       project={view === "docs" ? "Resources" : "General"}>
@@ -697,20 +714,26 @@ export default function Home() {
           {API && <Architecture key={API} api={API} classes={index.nodes} edges={edges} focus={focus} />}
           <div className="explore-grid"><section className="panel map"><div className="bar"><h2><Icon name="explorer" /> Dependency map</h2><span>{visibleNodes.length} of {nodes.length} visible</span></div>
             <div className="tools"><div className="finder">{search}{searchResults}</div><button className="secondary" disabled={!branchLimits.size} onClick={() => {setBranchLimits(new Map());setInspectedId(rootId);}}>Collapse all branches</button></div>
-            <div className="canvas">{nodes.length ? <ReactFlow key={activeProjectId + "-" + rootId} nodes={visibleNodes} edges={neighborhood.edges} nodeTypes={nodeTypes} onNodeClick={(_, node) => {if (node.id !== selectedClass) handleClassChange(node.id, false);}} nodesConnectable={false} nodesDraggable={false} minZoom={0.1}>
-              <Background color="#444051" gap={20} size={1} /><Controls showInteractive={false} fitViewOptions={{padding:0.12,maxZoom:1.15}} /><FrameNeighborhood layout={positioned} scope={JSON.stringify([activeProjectId,rootId])} memoryRef={camera} />
+            <div className="canvas">{nodes.length ? <ReactFlow key={activeProjectId + "-" + rootId} nodes={visibleNodes} edges={neighborhood.edges.map(edge => ({ ...edge, style: { ...edge.style, stroke: "var(--graph-neutral, #94a3b8)" }, markerEnd: { type: MarkerType.ArrowClosed, color: "#94a3b8" } }))} nodeTypes={nodeTypes} onNodeClick={(_, node) => {if (node.id !== selectedClass) handleClassChange(node.id, false);}} nodesConnectable={false} nodesDraggable={false} minZoom={0.1}>
+              <Background color="var(--border)" gap={20} size={1} /><Controls showInteractive={false} fitViewOptions={{padding:0.12,maxZoom:1.15}} /><FrameNeighborhood layout={positioned} scope={JSON.stringify([activeProjectId,rootId])} memoryRef={camera} />
             </ReactFlow> : <p className="empty">No classes in this saved graph. Rescan to check the source.</p>}</div>
-            <footer className="map-caption"><span className="line-key" /> Arrows point from a class to the class it uses.</footer>
+            <footer className="map-caption"><span className="line-key" /> Arrows point from a class to the class it uses. <span className="graph-legend"><span className="graph-role-origin">Focus / target</span><span className="graph-role-impact">Direct / affected</span><span className="graph-role-indirect">Indirect</span></span></footer>
           </section><aside className="panel inspector"><div className="bar"><h2>Class inspector</h2></div>{details && inspector ? <div className="inset"><span className="kind"><Icon name="source" /> Java class</span><h3>{details.data.label}</h3><code>{inspector}</code><dl><dt>Source file</dt><dd>{details.data.filePath || "Unavailable"}</dd><dt>Dependencies</dt><dd>{index.dependencies.get(inspector)?.length ?? 0}</dd><dt>Dependents</dt><dd>{index.dependents.get(inspector)?.length ?? 0}</dd></dl>
             <button className="primary" disabled={busy} onClick={() => analyze(inspector)}>Analyze {details.data.label}</button>{inspector !== rootId && <button className="secondary" onClick={() => focus(inspector)}>Focus {details.data.label}</button>}</div> : <p className="empty">Choose a class to inspect.</p>}</aside></div>
         </> : <><section className="panel impact-input"><h2>Change target</h2><div className="form-row"><select aria-label="Impact target" disabled={busy} value={selectedClass} onChange={e => handleClassChange(e.target.value,false)}><option value="">Choose a class</option>{searchOptions.map(n => <option key={n.id} value={n.id}>{n.id}</option>)}</select><button className="primary" disabled={busy || !selectedClass} onClick={() => analyze(selectedClass)}>Analyze impact</button></div>{search}<p>Filter the target list by class or package. Up to 100 matches are shown.</p></section>
           {impactError && <p className="notice error" role="alert">{impactError}</p>}
-          {analysisComplete && <><section className="metrics"><Metric label="Affected classes" value={impactedClasses.length}/><Metric label="Direct dependents" value={direct}/><Metric label="Indirect dependents" value={indirect}/></section>
-            <section className="panel"><div className="bar"><h2>Impact paths</h2><button className="secondary" onClick={() => setView("explorer")}>View graph</button></div>
-              {!impactedClasses.length && <p className="empty">No dependents were returned for this class.</p>}
-              {impactedClasses.slice(0,resultLimit).map(id => {const hops=trace.hops.get(id);return <div key={id}><button className="row" aria-expanded={pathId===id} onClick={() => setPathId(pathId===id?"":id)}><Icon name="source"/><strong>{id}</strong><span>{hops===1?"Direct":hops ? "Indirect · "+hops+" hops":"Path unavailable"}</span></button>{pathId===id && <> <p className="path">{hops ? dependencyPath(trace.towardTarget,id).join(" → ") : "The API returned this class, but its route is absent from the saved graph."}</p>{hops && <p className="path">Saved dependency: {id} uses {trace.towardTarget.get(id)}. Review this reference when changing {selectedClass}.</p>}</>}</div>;})}
-              {impactedClasses.length>resultLimit && <button className="secondary" onClick={() => setResultLimit(resultLimit+25)}>Show more classes</button>}
-            </section></>}
+          {analysisComplete && <div className="impact-results">
+            <p className="impact-caveat">Static dependency analysis identifies potential consequences, not guaranteed runtime failures.</p>
+            <section className="impact-metrics">{[{label:"Potentially affected",value:impactedClasses.length,role:"origin"},{label:"Direct dependents",value:direct,role:"direct"},{label:"Indirect dependents",value:indirect,role:"indirect"}].map(m=><div className={`impact-stat ${m.role}`} key={m.role}><span>{m.label}</span><strong>{m.value}</strong></div>)}</section>
+            <section className="panel impact-list"><div className="bar"><h2>Impact paths</h2><button className="secondary" onClick={() => setView("explorer")}>View graph</button></div>
+              <div className="impact-filters">{[{id:"all",label:`All (${impactedClasses.length})`},{id:"direct",label:`Direct (${direct})`},{id:"indirect",label:`Indirect (${indirect})`},...(impactedClasses.length>direct+indirect?[{id:"unknown",label:`Path unavailable (${impactedClasses.length-direct-indirect})`}]:[])].map(f=><button key={f.id} type="button" aria-pressed={impactFilter===f.id} onClick={()=>{setImpactFilter(f.id);setResultLimit(25);setPathId("");}}>{f.label}</button>)}</div>
+              {(()=>{const filtered=impactedClasses.filter(id=>{const h=trace.hops.get(id);return impactFilter==="all" || (impactFilter==="direct"&&h===1) || (impactFilter==="indirect"&&(h??0)>1) || (impactFilter==="unknown"&&!h);});return <>
+              {!filtered.length && <p className="empty">No dependents in this category.</p>}
+              {filtered.slice(0,resultLimit).map(id=>{const hops=trace.hops.get(id);const role=hops===1?"direct":hops&&hops>1?"indirect":"unknown";const route=hops?dependencyPath(trace.towardTarget,id):[];return <div className="impact-entry" key={id}><button className="impact-entry-button" aria-expanded={pathId===id} onClick={()=>setPathId(pathId===id?"":id)}><Icon name="source"/><span className="impact-class"><strong>{id.split(".").pop()}</strong><small>{id}</small></span><span className={`impact-role ${role}`}>{hops===1?"Direct · 1 hop":hops?`Indirect · ${hops} hops`:"Path unavailable"}</span><span aria-hidden="true">{pathId===id?"−":"+"}</span></button>
+              {pathId===id && <div className="impact-evidence"><h3>Dependency path</h3>{route.length?<><div className="impact-route">{route.map((part,i)=><React.Fragment key={`${i}-${part}`}>{i>0&&<span className="impact-route-arrow">↓ depends on</span>}<div className={`impact-route-node ${part===selectedClass?"origin":trace.hops.get(part)===1?"direct":"indirect"}`}><strong>{part.split(".").pop()}</strong><small>{part}</small></div></React.Fragment>)}</div><p>Dependency distance: {hops} {hops===1?"hop":"hops"}. Arrows point toward the class being used.</p><p>Saved dependency: <code>{id}</code> uses <code>{trace.towardTarget.get(id)}</code>.</p></>:<p>The API returned this class, but its route is absent from the saved graph.</p>}</div>}</div>;})}
+              {filtered.length>resultLimit && <button className="secondary" onClick={()=>setResultLimit(resultLimit+25)}>Show more classes</button>}
+              </>;})()}
+            </section></div>}
         </>}
     </div></Workspace>;
 }
