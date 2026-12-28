@@ -421,7 +421,7 @@ class BackendApplicationTests {
     private List<String> ranked(JsonNode result) {
         var names=new java.util.ArrayList<String>();
         var risk=result.get("risk");
-        assertThat(risk.get("version").asInt()).isEqualTo(1);
+        assertThat(risk.get("version").asInt()).isEqualTo(2);
         assertThat(risk.get("total").asInt()).isEqualTo(result.get("impacts").size());
         for(var row:risk.get("findings")){
             var item=result.get("impacts").get(row.get("impactIndex").asInt());
@@ -476,5 +476,25 @@ class BackendApplicationTests {
         assertThat(response.statusCode()).as("response to %s %s: %s", method, path, response.body())
                 .isEqualTo(status);
         return json.readTree(response.body());
+    }
+
+    // Windows shares the test output directory for com.ImpactGraph and com.impactgraph.
+    private final com.impactgraph.backend.changes.RiskChecks riskChecks =
+            new com.impactgraph.backend.changes.RiskChecks();
+
+    @Test void filtersBeforeLimitAndRanksLateMismatch() {
+        riskChecks.filtersBeforeLimitAndRanksLateMismatch();
+    }
+
+    @Test void typedReasonNeedsExactConsumerAndLegacyIsExplicit() {
+        riskChecks.typedReasonNeedsExactConsumerAndLegacyIsExplicit();
+    }
+
+    @Test void tiesFollowProvenanceAndGlobalUnknownsRemainVisible() {
+        riskChecks.tiesFollowProvenanceAndGlobalUnknownsRemainVisible();
+    }
+
+    @Test void malformedPathsNeverBecomeLow() {
+        riskChecks.malformedPathsNeverBecomeLow();
     }
 }

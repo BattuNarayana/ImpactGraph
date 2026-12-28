@@ -71,6 +71,41 @@ public class ChangeController {
         return graph;
     }
 
+    // Only wholly untyped v3 payloads predate the reason field. Explicit null is unsupported.
+    static ChangeAnalysis.Result replay(ObjectMapper mapper, String raw) {
+        var tree = mapper.readTree(raw);
+        var paths = new ArrayList<tools.jackson.databind.node.ObjectNode>();
+        for (var item : tree.path("impacts"))
+            for (var path : item.path("evidence"))
+                if (path instanceof tools.jackson.databind.node.ObjectNode p) paths.add(p);
+        if (!tree.has("evidenceVersion") && paths.stream().noneMatch(p -> p.has("reason"))) {
+            for (var p : paths)
+                p.put("reason", "Static contract mismatch".equals(p.path("assessment").asString(""))
+                        ? "V1_STATIC_MISMATCH" : "V1_REACHABILITY");
+        }
+        if (tree.has("evidenceVersion") && !"1".equals(tree.path("evidenceVersion").asString("")))
+            for (var p : paths) p.put("reason", "UNSUPPORTED");
+        ((tools.jackson.databind.node.ObjectNode)tree).remove("evidenceVersion");
+        return mapper.treeToValue(tree, ChangeAnalysis.Result.class);
+    }
+
+    @GetMapping("/risk")
+    public ResponseEntity<RiskAssessment.Summary> filtered(@PathVariable Long project,
+            @RequestParam String base, @RequestParam String target,
+            @RequestParam(required=false) RiskAssessment.Priority priority,
+            @RequestParam(required=false) RiskAssessment.Severity severity) {
+        if (!slot.tryAcquire()) return ResponseEntity.status(429).build();
+        try {
+            var rows = db.queryForList("""
+                    SELECT report FROM impactgraph_comparisons WHERE project_id=? AND base_hash=? AND target_hash=? AND analyzer_version=?
+                    """, String.class, project, base, target, VERSION);
+            if (rows.isEmpty()) return ResponseEntity.notFound().build();
+            var result = replay(json, rows.getFirst());
+            if (!base.equals(result.base()) || !target.equals(result.target())) return ResponseEntity.status(409).build();
+            return ResponseEntity.ok(RiskAssessment.assess(result, priority, severity));
+        } finally { slot.release(); }
+    }
+
     // Keep persisted v3 JSON unchanged. Recompute the versioned projection on every read.
     private ResponseEntity<String> response(ChangeAnalysis.Result result, String state) {
         tools.jackson.databind.node.ObjectNode payload = json.valueToTree(result);
@@ -89,12 +124,13 @@ public class ChangeController {
             var saved=db.queryForList("""
                     SELECT report FROM impactgraph_comparisons WHERE project_id=? AND base_hash=? AND target_hash=? AND analyzer_version=?
                     """,String.class,project,base,target,VERSION);
-            if(!saved.isEmpty())return response(json.readValue(saved.getFirst(),ChangeAnalysis.Result.class),"saved");
+            if(!saved.isEmpty())return response(replay(json,saved.getFirst()),"saved");
             var files=git.diff(base,target);
             var old=graph(project,git,base);
             var current=graph(project,git,target);
             var result=new ChangeAnalysis(old,current).compare(files,start);
-            String report=json.writeValueAsString(result);
+            tools.jackson.databind.node.ObjectNode stored = json.valueToTree(result);
+            String report=json.writeValueAsString(stored.put("evidenceVersion",1));
             if(report.length()>16*1024*1024)throw new IOException("Report exceeds 16 MiB. Compare a smaller change.");
             projects.saveComparison(project,base,target,VERSION,report);
             return response(result,"created");

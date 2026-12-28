@@ -18,8 +18,10 @@ type Finding={
   priority:string; severity:string; severityPoints:number; exposurePoints:number;
   direct:boolean; endpoint:boolean; quality:string;
 };
+type RiskSummary={version:number;total:number;limitedCoverage:boolean;newReferences:number;findings:Finding[];
+  matching?:number; retained?:number; omitted?:number; truncated?:boolean; preExisting?:number; noLongerObserved?:number; invalidPaths?:number};
 type Result=Saved & {
-  risk?:{version:number;total:number;limitedCoverage:boolean;newReferences:number;findings:Finding[]};
+  risk?:RiskSummary;
   elapsedMs:number; before:Record<string,number>;after:Record<string,number>;
   files:{before:string;after:string;status:string}[];
   changes:Change[];relationships:{operation:string;edge:Edge}[];
@@ -113,14 +115,33 @@ function Coverage({data}:{data:Result}){
   </section>;
 }
 
-function RiskPanel({data,coverage}:{data:Result;coverage:()=>void}){
+function RiskPanel({data,coverage,api}:{data:Result;coverage:()=>void;api:string}){
   const [priority,setPriority]=useState("");
   const [severity,setSeverity]=useState("");
   const [selected,pick]=useState(0);
   const [limit,more]=useState(30);
+  const [attempt,retry]=useState(0);
+  const [response,setResponse]=useState<{url:string;result?:RiskSummary;error?:string}>();
+  const remote=data.risk?.truncated && (priority || severity);
+  const params=new URLSearchParams({base:data.base,target:data.target});
+  if(priority)params.set("priority",priority);
+  if(severity)params.set("severity",severity);
+  const url=remote ? api+"/risk?"+params+"&retry="+attempt : "";
+  useEffect(()=>{
+    if(!url)return;
+    const controller=new AbortController();
+    read<RiskSummary>(url,controller.signal).then(result=>{
+      if(!controller.signal.aborted)setResponse({url,result});
+    }).catch(error=>{
+      if(!controller.signal.aborted)setResponse({url,error:error.message});
+    });
+    return ()=>controller.abort();
+  },[url]);
   const risk=data.risk;
   if(!risk)return <p className="ci-warning">Review priorities are unavailable on this backend.</p>;
-  const rows=filterPriorities(risk.findings,priority,severity);
+  const page=url ? response?.url===url ? response.result : undefined : risk;
+  const rows=filterPriorities(page?.findings ?? [],priority,severity);
+  const legacyLimit=risk.version===1 && risk.total>risk.findings.length;
   const current=rows[selected];
   const item=current && data.impacts[current.impactIndex];
   const change=current && data.changes[current.origin-1];
@@ -131,10 +152,13 @@ function RiskPanel({data,coverage}:{data:Result;coverage:()=>void}){
   ];
   return <section className="risk-review">
     <h2>Review priorities</h2>
-    <p className="ci-muted">Ranked by the strongest observed path per component. Points guide investigation, not failure probability.</p>
+    <p className="ci-muted">Filters use the winning path per observed component. Low priority and a traced path do not establish safety. Points are not failure probabilities.</p>
     {risk.limitedCoverage && <p className="ci-warning">Coverage is incomplete. Check analysis notes, unresolved calls and missing evidence before ruling anything out.</p>}
     <button className="secondary" onClick={coverage}>Inspect coverage and limitations ({data.warnings.length} notes, {risk.newReferences} new unbound references)</button>
-    {risk.total>risk.findings.length && <p className="ci-warning">Filters apply to the first {risk.findings.length} of {risk.total} ranked components.</p>}
+    {risk.version>=2 && <p className="ci-muted">Unbound references · {risk.newReferences} new · {risk.preExisting} pre-existing · {risk.noLongerObserved} no longer observed. These may include external types and do not confirm defects.</p>}
+    {!!risk.invalidPaths && <p className="ci-warning">{risk.invalidPaths} invalid or unsupported evidence records excluded. Inspect coverage before drawing conclusions.</p>}
+    {legacyLimit && <p className="ci-warning">Filters cover only the first {risk.findings.length} of {risk.total} observed components.</p>}
+    {page?.truncated && <p className="ci-warning">Showing the first {page.retained} of {page.matching} matching components. {page.omitted} omitted. Filters search all {risk.total} observed components.</p>}
     <div className="ci-reference-filters">
       {filters.map(filter=><label key={filter.label}>{filter.label}
         <select className="w-full" value={filter.value} onChange={e=>{filter.set(e.target.value);pick(0);more(30);}}>
@@ -143,7 +167,8 @@ function RiskPanel({data,coverage}:{data:Result;coverage:()=>void}){
         </select>
       </label>)}
     </div>
-    {!rows.length ? <p className="ci-empty">{risk.total ? "No matching priorities." : "No affected paths to rank. Missing evidence does not establish safety."}</p> :
+    {!page ? response?.url===url && response.error ? <p role="alert">{response.error} <button onClick={()=>retry(attempt+1)}>Retry</button></p> : <p role="status">Filtering ranked components…</p> :
+    !rows.length ? <p className="ci-empty">{legacyLimit ? "No matches among retained components. Other matches may exist." : risk.total ? "No matching winning paths among observed ranked components." : "No affected paths to rank. Missing evidence does not establish safety."}</p> :
     <div className="ci-impact-layout">
       <div className="ci-evidence-list">
         <div className="ci-impact-list">{rows.slice(0,limit).map((row,i)=>{
@@ -165,7 +190,7 @@ function RiskPanel({data,coverage}:{data:Result;coverage:()=>void}){
         <p>Ranked origin #{current.origin} / {current.revision===data.base?"base":"target"} {current.revision.slice(0,9)}</p>
         <code>{change.oldSource || "-"} to {change.newSource || "-"}</code>
         <details><summary>How ranking works</summary>
-          <p>Only direct static mismatches qualify for High. Other traced paths with at least two points are Medium. Weaker paths are Low only without known coverage gaps. Service-only or incomplete paths require review. Counts never multiply points.</p>
+          <p>Only direct static mismatches qualify for High. Other traced paths with at least two points are Medium. Warnings, new unknowns and incomplete graph coverage move weaker paths to Review Required. Pre-existing unknowns are shown separately. Service-only or incomplete paths require review. Counts never multiply points.</p>
         </details>
         <p>Inspect evidence below. Changing the path does not change the ranking above.</p>
         <PathMap key={item.component} item={item} report={data} initial={current.evidenceIndex}/>
@@ -174,7 +199,7 @@ function RiskPanel({data,coverage}:{data:Result;coverage:()=>void}){
   </section>;
 }
 
-function Report({data}:{data:Result}){
+function Report({data,api}:{data:Result;api:string}){
   const [selected,pick]=useState(0);
   const [filter,search]=useState("");
   const [limit,more]=useState(40);
@@ -208,7 +233,7 @@ function Report({data}:{data:Result}){
       {tab==="Semantic changes" && <><h2>Semantic changes · {data.changes.length}</h2>{!data.changes.length && <p className="ci-empty">No classified semantic changes.</p>}{data.changes.slice(0,limit).map(c=><div className="ci-evidence-card" key={c.origin}><strong>#{c.origin} · {c.kind} · {c.service}</strong><p>{c.before || "Added"} → {c.after || "Removed"}</p><code>{c.member}</code><div className="grid gap-3 sm:grid-cols-2"><div><small>Base source</small><p>{c.oldSource || "—"}</p></div><div><small>Target source</small><p>{c.newSource || "—"}</p></div></div><p>{c.consequence}</p></div>)}</>}
       {tab==="Files" && <><h2>Changed files · {data.files.length}</h2>{!data.files.length && <p className="ci-empty">No changed files.</p>}{data.files.slice(0,limit).map((f,i)=><div className="ci-evidence-card" key={i}><strong>{f.status}</strong><code>{f.before || "—"} → {f.after || "—"}</code></div>)}</>}
       {tab==="Relationships" && <><h2>Relationship changes · {data.relationships.length}</h2>{!data.relationships.length && <p className="ci-empty">No relationship changes.</p>}{data.relationships.slice(0,limit).map(({edge:e,operation},i)=><div className="ci-evidence-card" key={i}><strong>{operation} · {e.kind}</strong><code>{e.from} → {e.to}</code><p>{e.detail}</p><code>{e.source}</code></div>)}</>}
-      {tab==="Risk review" && <RiskPanel data={data} coverage={()=>setTab("Coverage")}/>}
+      {tab==="Risk review" && <RiskPanel api={api} data={data} coverage={()=>setTab("Coverage")}/>}
       {tab==="Coverage" && <Coverage data={data}/>}
       {(tab==="Semantic changes"?data.changes.length:tab==="Files"?data.files.length:tab==="Relationships"?data.relationships.length:0)>limit && <button className="secondary" onClick={()=>more(limit+80)}>Show more evidence</button>}
       </div>
@@ -313,6 +338,6 @@ export function Changes({api}:{api:string}){
       </div>
       {!!saved.length && <details className="ci-history"><summary>Saved comparisons · {saved.length}</summary><div className="ci-history-list">{saved.map(s=><button key={s.base+s.target} className="ci-history-row" disabled={!!busy} onClick={()=>compare(s.base,s.target)}><code>{s.base.slice(0,9)} → {s.target.slice(0,9)}</code><time>{s.created}</time></button>)}</div></details>}
     </section>}
-    {result && <Report key={result.base+result.target} data={result}/>}
+    {result && <Report api={api} key={result.base+result.target} data={result}/>}
   </div>;
 }
