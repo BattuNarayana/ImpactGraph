@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Background, Controls, MarkerType, Position, ReactFlow } from "@xyflow/react";
 import { appendHistory } from "@/lib/revision-history";
+import { filterPriorities } from "@/lib/risk-filter";
 import "./changes.css";
 import "./coverage.css";
 import "./propagation-theme.css";
@@ -12,7 +13,13 @@ type Change={origin:number;kind:string;before:string;after:string;service:string
 type Edge={from:string;to:string;kind:string;detail:string;source:string};
 type Evidence={origin:number;revision:string;classification:string;distance:number;path:Edge[];incoming:number;outgoing:number;assessment:string};
 type Impact={component:string;service:string;evidence:Evidence[]};
+type Finding={
+  impactIndex:number; evidenceIndex:number; origin:number; revision:string; originCount:number;
+  priority:string; severity:string; severityPoints:number; exposurePoints:number;
+  direct:boolean; endpoint:boolean; quality:string;
+};
 type Result=Saved & {
+  risk?:{version:number;total:number;limitedCoverage:boolean;newReferences:number;findings:Finding[]};
   elapsedMs:number; before:Record<string,number>;after:Record<string,number>;
   files:{before:string;after:string;status:string}[];
   changes:Change[];relationships:{operation:string;edge:Edge}[];
@@ -28,8 +35,8 @@ async function read<T>(url:string,signal:AbortSignal,body?:object):Promise<T>{
   return data;
 }
 
-function PathMap({item,report}:{item:Impact;report:Result}){
-  const [index,select]=useState(0);
+function PathMap({item,report,initial=0}:{item:Impact;report:Result;initial?:number}){
+  const [index,select]=useState(initial);
   const [step,inspect]=useState(0);
   const evidence=item.evidence[index];
   const change=evidence ? report.changes[evidence.origin-1] : undefined;
@@ -106,6 +113,67 @@ function Coverage({data}:{data:Result}){
   </section>;
 }
 
+function RiskPanel({data,coverage}:{data:Result;coverage:()=>void}){
+  const [priority,setPriority]=useState("");
+  const [severity,setSeverity]=useState("");
+  const [selected,pick]=useState(0);
+  const [limit,more]=useState(30);
+  const risk=data.risk;
+  if(!risk)return <p className="ci-warning">Review priorities are unavailable on this backend.</p>;
+  const rows=filterPriorities(risk.findings,priority,severity);
+  const current=rows[selected];
+  const item=current && data.impacts[current.impactIndex];
+  const change=current && data.changes[current.origin-1];
+  const evidence=item?.evidence[current.evidenceIndex];
+  const filters=[
+    {label:"Priority",value:priority,set:setPriority,values:["HIGH","MEDIUM","REVIEW_REQUIRED","LOW"]},
+    {label:"Severity",value:severity,set:setSeverity,values:["MISMATCH","CONTRACT","STRUCTURAL","IMPLEMENTATION"]},
+  ];
+  return <section className="risk-review">
+    <h2>Review priorities</h2>
+    <p className="ci-muted">Ranked by the strongest observed path per component. Points guide investigation, not failure probability.</p>
+    {risk.limitedCoverage && <p className="ci-warning">Coverage is incomplete. Check analysis notes, unresolved calls and missing evidence before ruling anything out.</p>}
+    <button className="secondary" onClick={coverage}>Inspect coverage and limitations ({data.warnings.length} notes, {risk.newReferences} new unbound references)</button>
+    {risk.total>risk.findings.length && <p className="ci-warning">Filters apply to the first {risk.findings.length} of {risk.total} ranked components.</p>}
+    <div className="ci-reference-filters">
+      {filters.map(filter=><label key={filter.label}>{filter.label}
+        <select className="w-full" value={filter.value} onChange={e=>{filter.set(e.target.value);pick(0);more(30);}}>
+          <option value="">All</option>
+          {filter.values.map(value=><option key={value} value={value}>{value.replaceAll("_"," ")}</option>)}
+        </select>
+      </label>)}
+    </div>
+    {!rows.length ? <p className="ci-empty">{risk.total ? "No matching priorities." : "No affected paths to rank. Missing evidence does not establish safety."}</p> :
+    <div className="ci-impact-layout">
+      <div className="ci-evidence-list">
+        <div className="ci-impact-list">{rows.slice(0,limit).map((row,i)=>{
+          const impact=data.impacts[row.impactIndex];
+          return <button key={impact.component} className="ci-impact-item" aria-pressed={i===selected} onClick={()=>pick(i)}>
+            <small data-priority={row.priority}>{row.priority.replaceAll("_"," ")} / {row.severity}</small>
+            <strong>{impact.component}</strong>
+            <small>{impact.service || "Project"} / {row.direct?"Direct":"Indirect"} / {row.originCount} {row.originCount===1?"origin":"origins"}</small>
+          </button>;
+        })}</div>
+        {rows.length>limit && <button className="secondary" onClick={()=>more(limit+30)}>Show more priorities</button>}
+      </div>
+      <div className="risk-detail">
+        <h2>Why this priority</h2>
+        <p>{current.priority.replaceAll("_"," ")} / {current.severityPoints+current.exposurePoints} review points</p>
+        <p>Severity +{current.severityPoints} / {current.severity} / {change.kind}</p>
+        <p>Exposure +{current.exposurePoints} / {current.direct?"Direct (+1)":"Indirect (+0)"} / {current.endpoint?"Endpoint on path (+1)":"No endpoint on path (+0)"}</p>
+        <p>Evidence / {current.quality.replaceAll("_"," ")} / {evidence.path.map(e=>e.kind).join(" > ")}</p>
+        <p>Ranked origin #{current.origin} / {current.revision===data.base?"base":"target"} {current.revision.slice(0,9)}</p>
+        <code>{change.oldSource || "-"} to {change.newSource || "-"}</code>
+        <details><summary>How ranking works</summary>
+          <p>Only direct static mismatches qualify for High. Other traced paths with at least two points are Medium. Weaker paths are Low only without known coverage gaps. Service-only or incomplete paths require review. Counts never multiply points.</p>
+        </details>
+        <p>Inspect evidence below. Changing the path does not change the ranking above.</p>
+        <PathMap key={item.component} item={item} report={data} initial={current.evidenceIndex}/>
+      </div>
+    </div>}
+  </section>;
+}
+
 function Report({data}:{data:Result}){
   const [selected,pick]=useState(0);
   const [filter,search]=useState("");
@@ -113,7 +181,7 @@ function Report({data}:{data:Result}){
   const affected=data.impacts.filter(i=>(i.service+" "+i.component).toLowerCase().includes(filter.toLowerCase()));
   const services=new Set(data.impacts.map(i=>i.service).filter(Boolean));
   const [tab,setTab]=useState("Impact analysis");
-  const tabs=["Impact analysis","Semantic changes","Files","Relationships","Coverage"];
+  const tabs=["Impact analysis","Risk review","Semantic changes","Files","Relationships","Coverage"];
   return <section className="ci-results">
     <div className="ci-results-heading"><h2>Comparison results</h2><span className="ci-completed">Analysis completed</span></div>
     <div className="ci-report-meta"><span>Base</span><code title={data.base}>{data.base.slice(0,9)}</code><span>→ Target</span><code title={data.target}>{data.target.slice(0,9)}</code><small>Original analysis · {data.elapsedMs} ms</small></div>
@@ -140,6 +208,7 @@ function Report({data}:{data:Result}){
       {tab==="Semantic changes" && <><h2>Semantic changes · {data.changes.length}</h2>{!data.changes.length && <p className="ci-empty">No classified semantic changes.</p>}{data.changes.slice(0,limit).map(c=><div className="ci-evidence-card" key={c.origin}><strong>#{c.origin} · {c.kind} · {c.service}</strong><p>{c.before || "Added"} → {c.after || "Removed"}</p><code>{c.member}</code><div className="grid gap-3 sm:grid-cols-2"><div><small>Base source</small><p>{c.oldSource || "—"}</p></div><div><small>Target source</small><p>{c.newSource || "—"}</p></div></div><p>{c.consequence}</p></div>)}</>}
       {tab==="Files" && <><h2>Changed files · {data.files.length}</h2>{!data.files.length && <p className="ci-empty">No changed files.</p>}{data.files.slice(0,limit).map((f,i)=><div className="ci-evidence-card" key={i}><strong>{f.status}</strong><code>{f.before || "—"} → {f.after || "—"}</code></div>)}</>}
       {tab==="Relationships" && <><h2>Relationship changes · {data.relationships.length}</h2>{!data.relationships.length && <p className="ci-empty">No relationship changes.</p>}{data.relationships.slice(0,limit).map(({edge:e,operation},i)=><div className="ci-evidence-card" key={i}><strong>{operation} · {e.kind}</strong><code>{e.from} → {e.to}</code><p>{e.detail}</p><code>{e.source}</code></div>)}</>}
+      {tab==="Risk review" && <RiskPanel data={data} coverage={()=>setTab("Coverage")}/>}
       {tab==="Coverage" && <Coverage data={data}/>}
       {(tab==="Semantic changes"?data.changes.length:tab==="Files"?data.files.length:tab==="Relationships"?data.relationships.length:0)>limit && <button className="secondary" onClick={()=>more(limit+80)}>Show more evidence</button>}
       </div>

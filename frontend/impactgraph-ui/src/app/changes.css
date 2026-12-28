@@ -609,3 +609,12 @@
 .ci-history summary:hover {
   color: var(--ink);
 }
+.risk-review .ci-reference-filters { margin: 16px 0; }
+.risk-review .ci-reference-filters label { min-width: 0; }
+.risk-review .ci-reference-filters select { margin-top: 6px; }
+.risk-review .risk-detail { min-width: 0; overflow-wrap: anywhere; }
+.risk-review .risk-detail p { margin: 8px 0; }
+.risk-review .risk-detail details { margin-top: 12px; }
+.risk-review .ci-impact-item [data-priority="HIGH"] { color: #fda4af; }
+.risk-review .ci-impact-item [data-priority="MEDIUM"] { color: #fcd34d; }
+.risk-review .ci-impact-item [data-priority="REVIEW_REQUIRED"] { color: #c4b5fd; }

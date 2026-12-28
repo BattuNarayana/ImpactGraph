@@ -71,6 +71,13 @@ public class ChangeController {
         return graph;
     }
 
+    // Keep persisted v3 JSON unchanged. Recompute the versioned projection on every read.
+    private ResponseEntity<String> response(ChangeAnalysis.Result result, String state) {
+        tools.jackson.databind.node.ObjectNode payload = json.valueToTree(result);
+        payload.set("risk", json.valueToTree(RiskAssessment.assess(result)));
+        return ResponseEntity.ok().header("X-Comparison", state).body(json.writeValueAsString(payload));
+    }
+
     @PostMapping(value="/compare",produces=MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> compare(@PathVariable Long project,@RequestBody Request input) throws IOException {
         if(!slot.tryAcquire()) return ResponseEntity.status(429).body("{\"message\":\"Another comparison is running. Retry shortly.\"}");
@@ -82,7 +89,7 @@ public class ChangeController {
             var saved=db.queryForList("""
                     SELECT report FROM impactgraph_comparisons WHERE project_id=? AND base_hash=? AND target_hash=? AND analyzer_version=?
                     """,String.class,project,base,target,VERSION);
-            if(!saved.isEmpty())return ResponseEntity.ok().header("X-Comparison","saved").body(saved.getFirst());
+            if(!saved.isEmpty())return response(json.readValue(saved.getFirst(),ChangeAnalysis.Result.class),"saved");
             var files=git.diff(base,target);
             var old=graph(project,git,base);
             var current=graph(project,git,target);
@@ -90,7 +97,7 @@ public class ChangeController {
             String report=json.writeValueAsString(result);
             if(report.length()>16*1024*1024)throw new IOException("Report exceeds 16 MiB. Compare a smaller change.");
             projects.saveComparison(project,base,target,VERSION,report);
-            return ResponseEntity.ok().header("X-Comparison","created").body(report);
+            return response(result,"created");
         } finally {slot.release();}
     }
 
