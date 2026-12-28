@@ -19,7 +19,7 @@ type Finding={
   direct:boolean; endpoint:boolean; quality:string;
 };
 type RiskSummary={version:number;total:number;limitedCoverage:boolean;newReferences:number;findings:Finding[];
-  matching?:number; retained?:number; omitted?:number; truncated?:boolean; preExisting?:number; noLongerObserved?:number; invalidPaths?:number};
+  matching?:number; retained?:number; omitted?:number; truncated?:boolean; preExisting?:number; noLongerObserved?:number; invalidPaths?:number; invalidReferences?:number; excludedEvidence?:Record<number,number[]>};
 type Result=Saved & {
   risk?:RiskSummary;
   elapsedMs:number; before:Record<string,number>;after:Record<string,number>;
@@ -38,12 +38,14 @@ async function read<T>(url:string,signal:AbortSignal,body?:object):Promise<T>{
 }
 
 function PathMap({item,report,initial=0}:{item:Impact;report:Result;initial?:number}){
-  const [index,select]=useState(initial);
+  const excluded=new Set(report.risk?.excludedEvidence?.[report.impacts.indexOf(item)]);
+  const choices=item.evidence.flatMap((entry,i)=>entry && !excluded.has(i) ? [i] : []);
+  const [index,select]=useState(()=>choices.includes(initial) ? initial : choices[0]);
   const [step,inspect]=useState(0);
-  const evidence=item.evidence[index];
+  const evidence=choices.includes(index) ? item.evidence[index] : undefined;
   const change=evidence ? report.changes[evidence.origin-1] : undefined;
   const path=evidence?.path ?? [];
-  if (!evidence || !change || !path.length) return <p className="ci-empty">No dependency path available for this evidence record.</p>;
+  if (!evidence || !change || !path.length || path.some(edge=>!edge)) return <p className="ci-empty">No dependency path available for this evidence record.</p>;
   const ids=[path[0].to,...path.map(e=>e.from)];
   const nodes=ids.map((id,i)=>({id:String(i),position:{x:0,y:i*128},
     sourcePosition:Position.Bottom,targetPosition:Position.Top,
@@ -58,7 +60,7 @@ function PathMap({item,report,initial=0}:{item:Impact;report:Result;initial?:num
     <h2>{item.service || "Project"} · {item.component}</h2>
     <label>Origin and revision
       <select className="w-full" value={index} onChange={e=>{select(Number(e.target.value));inspect(0);}}>
-        {item.evidence.map((v,i)=><option key={i} value={i}>#{v.origin} · {report.changes[v.origin-1]?.kind ?? "Unknown change"} · {v.revision===report.base?"base":"target"} · {v.distance} hops</option>)}
+        {choices.map(i=>{const v=item.evidence[i];return <option key={i} value={i}>#{v.origin} · {report.changes[v.origin-1]?.kind ?? "Unknown change"} · {v.revision===report.base?"base":"target"} · {v.distance} hops</option>})}
       </select>
     </label>
     <p className="path">{change.member || change.before || change.after}<br/>{change.consequence}</p>
@@ -156,7 +158,7 @@ function RiskPanel({data,coverage,api}:{data:Result;coverage:()=>void;api:string
     {risk.limitedCoverage && <p className="ci-warning">Coverage is incomplete. Check analysis notes, unresolved calls and missing evidence before ruling anything out.</p>}
     <button className="secondary" onClick={coverage}>Inspect coverage and limitations ({data.warnings.length} notes, {risk.newReferences} new unbound references)</button>
     {risk.version>=2 && <p className="ci-muted">Unbound references · {risk.newReferences} new · {risk.preExisting} pre-existing · {risk.noLongerObserved} no longer observed. These may include external types and do not confirm defects.</p>}
-    {!!risk.invalidPaths && <p className="ci-warning">{risk.invalidPaths} invalid or unsupported evidence records excluded. Inspect coverage before drawing conclusions.</p>}
+
     {legacyLimit && <p className="ci-warning">Filters cover only the first {risk.findings.length} of {risk.total} observed components.</p>}
     {page?.truncated && <p className="ci-warning">Showing the first {page.retained} of {page.matching} matching components. {page.omitted} omitted. Filters search all {risk.total} observed components.</p>}
     <div className="ci-reference-filters">
@@ -215,6 +217,8 @@ function Report({data,api}:{data:Result;api:string}){
       <div className="ci-metric changes"><span>Semantic changes</span><strong>{data.changes.length}</strong></div>
       <div className="ci-metric impacts"><span>Potential dependents</span><strong>{data.impacts.length}</strong></div>
     </div>
+    {!!data.risk?.invalidPaths && <p className="ci-warning">{data.risk.invalidPaths} invalid or unsupported path records excluded from review and path selection.</p>}
+    {!!data.risk?.invalidReferences && <p className="ci-warning">{data.risk.invalidReferences} malformed references excluded. Coverage is incomplete.</p>}
     {data.base===data.target?<p className="notice">These commits are identical.</p>:!data.changes.length && <p className="notice">No semantic changes classified. Review the files and coverage below.</p>}
     <section className="ci-panel">
       <nav className="ci-tabs" aria-label="Comparison results">{tabs.map(t=><button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t}</button>)}</nav>
@@ -226,7 +230,7 @@ function Report({data,api}:{data:Result;api:string}){
         <div className="ci-impact-layout"><div className="ci-evidence-list">
           <input aria-label="Filter affected components" placeholder="Find a service, class or endpoint" value={filter} onChange={e=>{search(e.target.value);pick(0);}}/>
           <div className="ci-impact-list">{!affected.length && <p className="ci-empty">No matching dependents.</p>}
-          {affected.slice(0,limit).map((item,i)=><button className="ci-impact-item" key={item.component} aria-pressed={i===selected} onClick={()=>pick(i)}><strong>{item.component}</strong><small>{item.service || "Project"} · {item.evidence.length} paths</small></button>)}</div>
+          {affected.slice(0,limit).map((item,i)=><button className="ci-impact-item" key={item.component} aria-pressed={i===selected} onClick={()=>pick(i)}><strong>{item.component}</strong><small>{item.service || "Project"} · {item.evidence.length-(data.risk?.excludedEvidence?.[data.impacts.indexOf(item)]?.length ?? 0)} available paths</small></button>)}</div>
           {affected.length>limit && <button className="secondary" onClick={()=>more(limit+40)}>Show more</button>}
         </div>{affected[selected] && <PathMap key={affected[selected].component} item={affected[selected]} report={data}/>}</div>
       </>}

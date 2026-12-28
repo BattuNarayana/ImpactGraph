@@ -116,10 +116,10 @@ final class ChangeAnalysis {
         if(kind.contains("CONTRACT")) consequence="Potential API behavior or schema change";
         if(kind.startsWith("ENDPOINT") || kind.startsWith("HTTP_")) {
             consequence="Potential API behavior change";
-            if(old!=null && !target.nodes.containsKey(old.id()) && target.invalid.isEmpty() &&
+            if(old!=null && EvidenceContract.withdrawal(kind,old.id(),next==null?"":next.id())
+                    && !target.nodes.containsKey(old.id()) && target.invalid.isEmpty() &&
                     !target.duplicate.contains(old.id()) && base.incoming.getOrDefault(old.id(),List.of()).stream()
-                    .anyMatch(e->target.unknown.keySet().stream().anyMatch(k->k.equals(
-                            e.from()+" "+e.kind()+" "+e.detail()+" UNRESOLVED")))) {
+                    .anyMatch(e->EvidenceContract.mismatch(e,target.unknown.keySet()))) {
                 withdrawn.add(changes.size()+1);
                 consequence="Static contract mismatch · unchanged consumer still requests the withdrawn route. Check aliases and runtime overrides.";
             }
@@ -235,7 +235,7 @@ final class ChangeAnalysis {
                 String assessment=path.stream().anyMatch(e->e.kind().equals("HANDLER"))?
                         "Potential API behavior change via class reachability": "Potential dependency impact";
                 boolean mismatch=path.size()==1 && graph==base && withdrawn.contains(change.origin())
-                        && target.unknown.containsKey(edge.from()+" "+edge.kind()+" "+edge.detail()+" UNRESOLVED");
+                        && EvidenceContract.mismatch(edge,target.unknown.keySet());
                 if(mismatch) assessment="Static contract mismatch";
                 impact.evidence.add(new PathEvidence(change.origin(),graph.hash,path.size(),path.size()==1?"DIRECT":"INDIRECT",
                         path,graph.incoming.getOrDefault(item.id(),List.of()).size(),

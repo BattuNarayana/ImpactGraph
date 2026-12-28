@@ -497,4 +497,16 @@ class BackendApplicationTests {
     @Test void malformedPathsNeverBecomeLow() {
         riskChecks.malformedPathsNeverBecomeLow();
     }
+
+    @Test void validatesAnalyzerRelationshipsAndLocations() {
+        riskChecks.validatesAnalyzerRelationshipsAndLocations();
+    }
+
+    @Test void rejectsCyclesAndKeepsOriginalEvidenceIndices() {
+        riskChecks.rejectsCyclesAndKeepsOriginalEvidenceIndices();
+    }
+
+    @Test void diagnosesMalformedReferencesAndSavedStructures() {
+        riskChecks.diagnosesMalformedReferencesAndSavedStructures();
+    }
 }

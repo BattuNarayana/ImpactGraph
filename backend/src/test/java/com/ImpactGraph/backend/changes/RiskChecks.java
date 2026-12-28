@@ -103,4 +103,82 @@ public final class RiskChecks {
         assertEquals(5,s.invalidPaths());
         assertEquals(Priority.REVIEW_REQUIRED,s.findings().getFirst().priority());
     }
+
+    public void validatesAnalyzerRelationshipsAndLocations() {
+        for (String kind : List.of("OpenFeign","WebClient","RestTemplate","Gateway")) {
+            var name=kind.equals("Gateway")?"service:gateway":"Client";
+            var source=kind.equals("Gateway")?"config/application.yml:9":"orders/C.java:2";
+            var edge=new Edge(name,API,kind,"get",source);
+            var ref=new Unknown("NEW",name+" "+kind+" get UNRESOLVED",source);
+            var item=new Impact(name,"s",List.of(path(3,"b",Reason.V1_STATIC_MISMATCH,edge)));
+            var f=assess(report(List.of(item),ref)).findings().getFirst();
+            assertEquals(Priority.HIGH,f.priority());
+            assertEquals(6,f.points());
+            assertEquals(0,assess(report(List.of(item))).total());
+        }
+        for (String kind : Arrays.asList(null,""," ","JAVA_TYPE","CALL","HANDLER","SERVICE_ROUTE","Other")) {
+            var edge=new Edge("Client",API,kind,"get","C.java:1");
+            var item=new Impact("Client","s",List.of(path(3,"b",Reason.V1_STATIC_MISMATCH,edge)));
+            assertEquals(1,assess(report(List.of(item),new Unknown("NEW","Client "+kind+" get UNRESOLVED","C.java:1"))).invalidPaths());
+        }
+        assertFalse(EvidenceContract.withdrawal("HTTP_METHOD",API,API));
+        assertFalse(EvidenceContract.withdrawal("ENDPOINT_ADDED",API,"api:s PUT /x"));
+        assertTrue(EvidenceContract.withdrawal("ENDPOINT_REMOVED",API,""));
+        assertTrue(EvidenceContract.withdrawal("ENDPOINT_PATH",API,"api:s GET /y"));
+        assertTrue(EvidenceContract.withdrawal("HTTP_METHOD_AND_PATH",API,"api:s POST /y"));
+        for (String source : List.of("C.java:-1","C.java:0","C.java:","C.java:abc","C.java:2147483648",":1","bad"))
+            assertEquals(EvidenceContract.Location.INVALID,EvidenceContract.location(source));
+        for (String source : Arrays.asList(null,"","C.java","config/application.yaml","C.java:0","C.java:-1")) {
+            var item=new Impact("B","s",List.of(path(1,"b",Reason.V1_REACHABILITY,new Edge("B","A","CALL","x",source))));
+            var s=assess(report(List.of(item)));
+            if (source!=null && source.contains(":")) assertEquals(1,s.invalidPaths());
+            else assertEquals(Priority.REVIEW_REQUIRED,s.findings().getFirst().priority());
+        }
+        for (String source : List.of("dir with spaces/C.java:1","application.yml:1","application.yaml:2",
+                "src/main/resources/application.properties:3","C:\\app\\A.java:4"))
+            assertEquals(EvidenceContract.Location.SOURCED,EvidenceContract.location(source));
+        assertTrue(EvidenceContract.supported(new Edge("service:g","service:s","SERVICE_ROUTE","route","application.yml")));
+    }
+
+    public void rejectsCyclesAndKeepsOriginalEvidenceIndices() {
+        var reason=Reason.V1_REACHABILITY;
+        var a=new Edge("B","A","JAVA_TYPE","A","B.java:1");
+        var b=new Edge("C","B","CALL","f","C.java:2");
+        var cycle=new Edge("B","C","CALL","g","B.java:3");
+        var handler=new Edge(API,"C","HANDLER","h","C.java:2");
+        var paths=new ArrayList<PathEvidence>();
+        for (String kind : Arrays.asList("unknown","",null))
+            paths.add(path(1,"b",reason,new Edge(API,"A",kind,"f","A.java:1")));
+        paths.add(null);
+        paths.add(path(1,"b",reason,a,b,cycle,b,handler));
+        paths.add(path(1,"b",reason,new Edge("A","A","CALL","g","A.java:3"),a,b,handler));
+        paths.add(path(1,"b",reason,a,handler));
+        paths.add(path(1,"b",reason,a,b,handler));
+        var r=report(List.of(new Impact("B","s",List.of(path(2,"b",reason,a))),new Impact(API,"s",paths)));
+        var summary=assess(r,Priority.LOW,Severity.IMPLEMENTATION);
+        assertEquals(7,summary.invalidPaths());
+        assertEquals(List.of(0,1,2,3,4,5,6),summary.excludedEvidence().get(1));
+        var winner=summary.findings().getFirst();
+        assertEquals(1,winner.impactIndex());
+        assertEquals(7,winner.evidenceIndex());
+        assertEquals(1,winner.originCount());
+    }
+
+    public void diagnosesMalformedReferencesAndSavedStructures() {
+        var edge=new Edge("B","A","JAVA_TYPE","A","B.java:1");
+        var item=new Impact("B","s",List.of(path(1,"b",Reason.V1_REACHABILITY,edge)));
+        var r=report(List.of(item));
+        var broken=new Result("b","t",OK,OK,List.of(),CHANGES,List.of(),Arrays.asList(null,
+                new Unknown(null,"x","A.java:1"),new Unknown("OTHER","x","A.java:1"),
+                new Unknown("NEW"," ","A.java:1"),new Unknown("PRE_EXISTING",null,"A.java:1"),
+                new Unknown("NEW","x","A.java:-1")),r.impacts(),List.of(),0);
+        var mapper=new ObjectMapper();
+        var s=assess(ChangeController.replay(mapper,mapper.writeValueAsString(broken)));
+        assertEquals(6,s.invalidReferences());
+        assertEquals(0,s.invalidPaths());
+        assertEquals(Priority.REVIEW_REQUIRED,s.findings().getFirst().priority());
+        for (var raw : Arrays.asList(null,"","{","[]","null","{}","{\"impacts\":{}}",
+                mapper.writeValueAsString(r).replace("\"references\":[]","\"references\":null")))
+            assertThrows(ChangeController.InvalidReport.class,()->ChangeController.replay(mapper,raw));
+    }
 }

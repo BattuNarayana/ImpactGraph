@@ -73,7 +73,28 @@ public class ChangeController {
 
     // Only wholly untyped v3 payloads predate the reason field. Explicit null is unsupported.
     static ChangeAnalysis.Result replay(ObjectMapper mapper, String raw) {
+        try {
+            return decode(mapper,raw);
+        } catch (tools.jackson.core.JacksonException | IllegalArgumentException ex) {
+            throw new InvalidReport();
+        }
+    }
+
+    static final class InvalidReport extends RuntimeException {}
+
+    @ExceptionHandler(InvalidReport.class)
+    public ResponseEntity<Map<String,String>> invalidReport() {
+        return ResponseEntity.status(422).body(Map.of("message",
+                "Saved comparison evidence is malformed. The original report has not been changed."));
+    }
+
+    private static ChangeAnalysis.Result decode(ObjectMapper mapper, String raw) {
+        if (raw==null || raw.isBlank()) throw new InvalidReport();
         var tree = mapper.readTree(raw);
+        if (!tree.isObject() || !tree.path("before").isObject() || !tree.path("after").isObject()
+                || !tree.path("base").isString() || !tree.path("target").isString()) throw new InvalidReport();
+        for (String key : List.of("files","changes","relationships","references","impacts","warnings"))
+            if (!tree.path(key).isArray()) throw new InvalidReport();
         var paths = new ArrayList<tools.jackson.databind.node.ObjectNode>();
         for (var item : tree.path("impacts"))
             for (var path : item.path("evidence"))
@@ -86,7 +107,15 @@ public class ChangeController {
         if (tree.has("evidenceVersion") && !"1".equals(tree.path("evidenceVersion").asString("")))
             for (var p : paths) p.put("reason", "UNSUPPORTED");
         ((tools.jackson.databind.node.ObjectNode)tree).remove("evidenceVersion");
-        return mapper.treeToValue(tree, ChangeAnalysis.Result.class);
+        var result = mapper.treeToValue(tree, ChangeAnalysis.Result.class);
+        if (result.base().isBlank() || result.target().isBlank()
+                || result.changes().contains(null) || result.files().contains(null)
+                || result.warnings().contains(null)
+                || result.relationships().stream().anyMatch(d -> d==null || d.edge()==null)
+                || result.impacts().stream().anyMatch(i -> i==null || EvidenceContract.blank(i.component())
+                        || i.evidence()==null)
+                || (result.base().equals(result.target()) && !result.impacts().isEmpty())) throw new InvalidReport();
+        return result;
     }
 
     @GetMapping("/risk")
@@ -109,7 +138,11 @@ public class ChangeController {
     // Keep persisted v3 JSON unchanged. Recompute the versioned projection on every read.
     private ResponseEntity<String> response(ChangeAnalysis.Result result, String state) {
         tools.jackson.databind.node.ObjectNode payload = json.valueToTree(result);
-        payload.set("risk", json.valueToTree(RiskAssessment.assess(result)));
+        var summary = RiskAssessment.assess(result);
+        if (summary.invalidReferences()>0)
+            payload.set("references",json.valueToTree(result.references().stream()
+                    .filter(EvidenceContract::reference).toList()));
+        payload.set("risk", json.valueToTree(summary));
         return ResponseEntity.ok().header("X-Comparison", state).body(json.writeValueAsString(payload));
     }
 
@@ -124,7 +157,11 @@ public class ChangeController {
             var saved=db.queryForList("""
                     SELECT report FROM impactgraph_comparisons WHERE project_id=? AND base_hash=? AND target_hash=? AND analyzer_version=?
                     """,String.class,project,base,target,VERSION);
-            if(!saved.isEmpty())return response(replay(json,saved.getFirst()),"saved");
+            if(!saved.isEmpty()) {
+                var prior = replay(json,saved.getFirst());
+                if (!base.equals(prior.base()) || !target.equals(prior.target())) throw new InvalidReport();
+                return response(prior,"saved");
+            }
             var files=git.diff(base,target);
             var old=graph(project,git,base);
             var current=graph(project,git,target);

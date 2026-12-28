@@ -18,7 +18,8 @@ final class RiskAssessment {
         int points() { return severityPoints + exposurePoints; }
     }
     record Summary(int version, int total, boolean limitedCoverage, int newReferences,
-                   int preExisting, int noLongerObserved, int invalidPaths, int matching,
+                   int preExisting, int noLongerObserved, int invalidPaths, int invalidReferences,
+                   Map<Integer,List<Integer>> excludedEvidence, int matching,
                    int retained, int omitted, boolean truncated, Map<Priority,Integer> priorityCounts,
                    Map<Severity,Integer> severityCounts, List<Finding> findings) {}
 
@@ -31,18 +32,20 @@ final class RiskAssessment {
     }
 
     static Summary assess(Result report, Priority priority, Severity severity) {
-        int fresh = 0, prior = 0, gone = 0, invalid = 0;
+        int fresh = 0, prior = 0, gone = 0, invalid = 0, badRefs = 0;
+        var excluded = new TreeMap<Integer,List<Integer>>();
         var unresolved = new HashSet<String>();
         for (var ref : report.references()) {
+            if (!EvidenceContract.reference(ref)) { badRefs++; continue; }
             switch (ref.status()) {
                 case "NEW" -> fresh++;
                 case "PRE_EXISTING" -> prior++;
                 case "NO_LONGER_OBSERVED" -> { gone++; continue; }
-                default -> { invalid++; continue; }
+                default -> throw new IllegalStateException();
             }
             unresolved.add(ref.reference());
         }
-        boolean limited = fresh > 0 || !report.warnings().isEmpty()
+        boolean limited = badRefs > 0 || fresh > 0 || !report.warnings().isEmpty()
                 || gaps(report.before()) || gaps(report.after());
         var findings = new ArrayList<Finding>();
         var priorities = new EnumMap<Priority,Integer>(Priority.class);
@@ -58,7 +61,11 @@ final class RiskAssessment {
                 Finding best = null;
                 for (int j = 0; j < item.evidence().size(); j++) {
                     var path = item.evidence().get(j);
-                    if (!valid(report, item, path, unresolved)) { invalid++; continue; }
+                    if (!valid(report, item, path, unresolved)) {
+                        excluded.computeIfAbsent(i, ignored -> new ArrayList<>()).add(j);
+                        invalid++;
+                        continue;
+                    }
                     origins.add(path.origin());
                     var change = report.changes().get(path.origin() - 1);
                     var candidate = score(i, j, 0, path, change, limited);
@@ -76,7 +83,7 @@ final class RiskAssessment {
         }
         findings.sort(ORDER.thenComparing(f -> report.impacts().get(f.impactIndex()).component()));
         int count = Math.min(LIMIT, findings.size());
-        return new Summary(2, total, limited || prior > 0 || invalid > 0, fresh, prior, gone, invalid,
+        return new Summary(2, total, limited || prior > 0 || invalid > 0, fresh, prior, gone, invalid, badRefs, excluded,
                 findings.size(), count, findings.size()-count, count < findings.size(), priorities, severities,
                 List.copyOf(findings.subList(0,count)));
     }
@@ -87,24 +94,26 @@ final class RiskAssessment {
     private static boolean valid(Result r, Impact item, PathEvidence p, Set<String> unresolved) {
         if (p == null || p.origin() < 1 || p.origin() > r.changes().size()
                 || p.reason() == null || p.reason() == Reason.UNSUPPORTED
-                || p.path() == null || p.path().isEmpty() || p.path().size() != p.distance()
+                || p.path() == null || p.path().isEmpty() || p.path().size()>64 || p.path().size() != p.distance()
                 || !(p.distance()==1 ? "DIRECT" : "INDIRECT").equals(p.classification())) return false;
         var change = r.changes().get(p.origin()-1);
         if (change == null || change.origin()!=p.origin() || blank(change.kind())) return false;
         boolean base = r.base().equals(p.revision());
         if (!base && !r.target().equals(p.revision())) return false;
         String node = base ? change.before() : change.after();
-        if (blank(node)) return false;
+        if (blank(node) || p.incoming()<0 || p.outgoing()<0) return false;
+        if (!change.kind().startsWith("DEPENDENCY_") &&
+                (base ? change.kind().endsWith("_ADDED") : change.kind().endsWith("_REMOVED"))) return false;
+        var seen = new HashSet<String>();
+        seen.add(node);
         for (var edge : p.path()) {
-            if (edge == null || !node.equals(edge.to()) || blank(edge.from()) || blank(edge.kind())) return false;
+            if (!EvidenceContract.supported(edge) || !node.equals(edge.to()) || !seen.add(edge.from())) return false;
             node = edge.from();
         }
         if (!node.equals(item.component())) return false;
         if (p.reason()!=Reason.V1_STATIC_MISMATCH) return true;
-        var edge = p.path().getFirst();
-        return base && p.distance()==1 && edge.to().startsWith("api:")
-                && (change.kind().startsWith("HTTP_") || change.kind().startsWith("ENDPOINT_"))
-                && !blank(edge.detail()) && unresolved.contains(node+" "+edge.kind()+" "+edge.detail()+" UNRESOLVED");
+        return base && p.distance()==1 && EvidenceContract.withdrawal(change.kind(),change.before(),change.after())
+                && EvidenceContract.mismatch(p.path().getFirst(), unresolved);
     }
 
     private static boolean better(Finding a, Finding b, Impact item, Result r) {
@@ -135,7 +144,8 @@ final class RiskAssessment {
         boolean endpoint = path.path().stream().anyMatch(e -> e.kind().equals("HANDLER")
                 || e.to().startsWith("api:") || e.from().startsWith("api:"));
         boolean incomplete = path.path().size() != path.distance() || path.path().isEmpty()
-                || path.path().stream().anyMatch(e -> e.kind().equals("SERVICE_ROUTE") || blank(e.source()) || e.source().endsWith(":0"));
+                || path.path().stream().anyMatch(e -> e.kind().equals("SERVICE_ROUTE") ||
+                        EvidenceContract.location(e.source()) != EvidenceContract.Location.SOURCED);
         String kind = change.kind();
         Severity severity;
         if (direct && endpoint && !incomplete && path.reason() == Reason.V1_STATIC_MISMATCH)

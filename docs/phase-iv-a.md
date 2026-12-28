@@ -10,6 +10,26 @@ GET /api/projects/{project}/changes/risk requires base and target hashes for a s
 
 New v3 JSON carries evidenceVersion 1 and V1_STATIC_MISMATCH or V1_REACHABILITY reasons. The version marker is stored independently of the risk response. Only wholly untyped historical v3 reports without that marker use exact legacy assessment text on read. Explicit null or unknown reasons are unsupported. A mismatch also requires the base endpoint change, a direct edge and the same consumer, relationship and detail recorded as unresolved in the target. The response is recomputed without writing priorities, rewriting old payloads, migrating the database or rescanning Git. Older comparisons retain existing Phase III behavior.
 
+## Defensive evidence contract
+
+EvidenceContract is shared by ChangeAnalysis and RiskAssessment. Each edge names a nonblank consumer and provider. The supported shapes follow RevisionGraph.
+
+| Relationship | Consumer | Provider |
+| --- | --- | --- |
+| JAVA_TYPE, CALL | Java component | Java component |
+| HANDLER | REST endpoint | Java component |
+| OpenFeign, RestTemplate, WebClient | Java component | REST endpoint |
+| Gateway | Service | REST endpoint |
+| SERVICE_ROUTE | Component or service | Service only |
+
+A sourced location has a .java, .yml, .yaml or .properties path and a colon followed by a positive decimal line within the Java int range. Directory separators, spaces and Windows drive prefixes are supported. Missing or blank sources and filename-only locations (including a Gateway URI whose configuration line could not be located) are incomplete. Explicit zero, including the scanner's unknown-position sentinel, negative, overflow and malformed lines are invalid. Syntax checks do not prove that a file or line exists.
+
+HIGH requires a direct, sourced OpenFeign, RestTemplate, WebClient or Gateway edge in the base graph. Generation checks withdrawal, absence from the target, parser errors and duplicate identities. The supported change must be ENDPOINT_REMOVED, ENDPOINT_PATH, HTTP_METHOD or HTTP_METHOD_AND_PATH, consistent with the before/after endpoint identities. The exact caller, communication kind and request detail must appear as unresolved in the target. Replay checks this evidence against the report without reopening Git. A mismatched reason or unsupported relationship is rejected. A valid service-only route can never establish a static contract mismatch.
+
+The validator rejects self-loops and revisits within one path, while accepting simple paths through a cyclic graph. It checks origin position, revision, change side, nonnegative degrees, direction, distance, classification, the 64-edge limit and final consumer identity. Invalid alternatives remain at their original offsets in the report. The additive risk v2 excludedEvidence map lists rejected zero-based path indices by original impact index. Both inspectors omit these options and keep original indices for valid paths. invalidPaths counts rejected paths or an empty evidence group. A comparison with no eligible evidence receives no ranking.
+
+invalidReferences counts null records, missing identities, malformed source locations and statuses outside NEW, PRE_EXISTING and NO_LONGER_OBSERVED. These records cannot corroborate mismatches and are omitted from the displayed reference list. They trigger the conservative review rule for otherwise Low findings. Invalid report envelopes and unreadable stored JSON return HTTP 422 without exposing parser details or rewriting the payload. This is structural validation of analyzer output, not independent verification of historical source code.
+
 ## Rubric v1 weights, response v2
 
 These are ordinal review points. They have no probabilistic meaning, learned weights or calibration. Each evidence path is evaluated independently.
@@ -26,11 +46,11 @@ Exposure adds one point for a direct path (distance one), and one if a HANDLER o
 - HIGH requires MISMATCH. Unrelated ambiguity does not downgrade a documented mismatch.
 - REVIEW_REQUIRED for service-only or missing-source paths, independently of the sum.
 - MEDIUM for remaining paths with at least two points.
-- Below two, REVIEW_REQUIRED when coverage is limited, otherwise LOW. LOW is relative, never a safety claim.
+- Below two, REVIEW_REQUIRED when the conservative warning rule applies, otherwise LOW. LOW is relative, never a safety claim.
 
 Quality describes only the winning path. LIMITED_PATH includes service routes and missing sources. TRACED indicates a sourced path, never proof of safety. Reject unsupported reasons, unknown revisions, invalid origin links, empty paths, inconsistent distances or classifications and broken chains. Incoming edges run from consumer to provider, so the first target must be the revision-specific changed component, each next target the prior consumer, and the final consumer the ranked component. invalidPaths counts excluded records. No eligible paths or identical revisions give no ranking.
 
-Warnings, NEW unbound references, zero parsed Java files, or partial, ambiguous or unresolved communications in either graph move otherwise Low findings to Review Required. Even a formatting warning can do this. limitedCoverage also surfaces PRE_EXISTING references and invalid evidence without penalizing unrelated valid paths. newReferences, preExisting and noLongerObserved count reference statuses separately. NO_LONGER_OBSERVED alone does not indicate a current gap. Unbound references can be external types. None of these counts alone proves a defect.
+Warnings, malformed reference records, NEW unbound references, zero parsed Java files, or partial, ambiguous or unresolved communications in either graph move otherwise Low findings to Review Required. Even a formatting warning can do this. limitedCoverage also surfaces PRE_EXISTING references and rejected paths without penalizing unrelated valid paths. newReferences, preExisting and noLongerObserved count reference statuses separately. NO_LONGER_OBSERVED alone does not indicate a current gap. Unbound references can be external types. None of these counts alone proves a defect.
 
 Choose one strongest path per component by HIGH, MEDIUM, REVIEW_REQUIRED, LOW, then descending points and severity in table order. Exact ties use ascending origin ID, base before target, typed reason, distance, then ordered edge kind, consumer, provider, detail and source. Equivalent duplicates do not multiply points. Final component ties use ascending component ID. This review order puts uncertain weak cases ahead of traced low ones without awarding extra points for uncertainty. All other paths remain inspectable. The list contains up to 500 ranked findings per filter combination with explicit truncation. Work scales with existing evidence and edge counts plus sorting distinct components. Phase III limits evidence to 12,000 paths of at most 64 edges each and bounds stored report size. The additional response uses references instead of copying paths.
 
@@ -54,7 +74,7 @@ In commerce the HTTP verb change and the withdrawn route each put orders.Payment
 
 ### Regression procedure
 
-- Run the Maven wrapper with package in backend. The 16 tests include the commerce HTTP regression (shared routes, two consumers, ambiguity, cycles, mismatch and revision evidence) and ranksInternalChangesWithStableTiesAndNoDoubleCounting (internal changes, tied order, two origins, indirect reachability, unparsed source, identical commits and v3 replay). The fixture repositories are source-only.
+- Run the Maven wrapper with package in backend. The 19 tests include the commerce HTTP regression (shared routes, two consumers, ambiguity, cycles, mismatch and revision evidence) and ranksInternalChangesWithStableTiesAndNoDoubleCounting (internal changes, tied order, two origins, indirect reachability, unparsed source, identical commits and v3 replay). The fixture repositories are source-only.
 - In frontend/impactgraph-ui run npm test (9 tests), tsc --noEmit --incremental false, npm run lint and npm run build. On Windows use a separate checkout-local build directory if the active development cache is locked.
 - To reproduce the controlled examples, follow docs/phase-iii.md for the isolated commerce history. Select the corresponding revisions by subject if local hashes differ. Check both the ranked path and Coverage.
 
@@ -67,6 +87,8 @@ The isolated Windows run started a freshly packaged backend and Next.js on alter
 - ChangeAnalysis.java emits typed reasons and ChangeController.java adds the saved risk endpoint. No database migration or new runtime dependency is required.
 
 ## Stabilization verification
+
+The final defensive regressions are validatesAnalyzerRelationshipsAndLocations, rejectsCyclesAndKeepsOriginalEvidenceIndices and diagnosesMalformedReferencesAndSavedStructures. They complement the existing typed and historical compatibility checks. The timing table below predates the defensive validation pass.
 
 The four additional checks are filtersBeforeLimitAndRanksLateMismatch, typedReasonNeedsExactConsumerAndLegacyIsExplicit, tiesFollowProvenanceAndGlobalUnknownsRemainVisible and malformedPathsNeverBecomeLow. The Windows test entry point invokes RiskChecks to avoid a case collision between test and main Java package names on NTFS. A final Low implementation behind 500 or 11,999 Medium rows is now returned by the intersecting filter. High placed last ranks first at 499, 500, 501 and 12,000. Explicit null, future reason codes and a different caller without corroboration do not become High. Malformed chains are excluded rather than silently receiving Low. Valid path priority rules are unchanged.
 
