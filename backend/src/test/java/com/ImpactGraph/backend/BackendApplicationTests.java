@@ -290,6 +290,8 @@ class BackendApplicationTests {
             }
         }
         assertThat(compare(path,base,logic)).isEqualTo(report);
+        assertThat(ranked(report)).contains("api:payments POST /api/charge","api:payments POST /api/second");
+        assertThat(report.get("risk").get("findings").toString()).doesNotContain("HIGH");
         long replica=send("POST","",request,201).get("id").asLong();
         assertThat(compare("/"+replica+"/changes",base,logic).get("impacts")).isEqualTo(report.get("impacts"));
         assertThat(send("GET",path+"/saved",null,200).size()).isEqualTo(1);
@@ -305,6 +307,12 @@ class BackendApplicationTests {
         Files.move(helper,helper.resolveSibling("Data.java"));
         String changed=saveRevision(repo,"contract and overload");
         var contract=compare(path,format,changed);
+        assertThat(ranked(contract).getFirst()).endsWith("orders.PaymentClient");
+        var first=contract.get("risk").get("findings").get(0);
+        assertThat(first.get("priority").asText()).isEqualTo("HIGH");
+        assertThat(first.get("revision").asText()).isEqualTo(format);
+        assertThat(contract.get("risk").get("limitedCoverage").asBoolean()).isTrue();
+        assertThat(contract.get("before").get("ambiguous").asInt()).isPositive();
         assertThat(contract.get("changes").toString()).contains("HTTP_METHOD","Static contract mismatch",
                 "METHOD_SIGNATURE","CLASS_REMOVED","DEPENDENCY_ADDED").doesNotContain("find(");
         assertThat(contract.get("references").toString()).contains("NEW","PRE_EXISTING");
@@ -410,6 +418,53 @@ class BackendApplicationTests {
                 (table.equals("projects")?"id":"project_id")+"=?",Integer.class,id)).toList();
     }
 
+    private List<String> ranked(JsonNode result) {
+        var names=new java.util.ArrayList<String>();
+        var risk=result.get("risk");
+        assertThat(risk.get("version").asInt()).isEqualTo(2);
+        assertThat(risk.get("total").asInt()).isEqualTo(result.get("impacts").size());
+        for(var row:risk.get("findings")){
+            var item=result.get("impacts").get(row.get("impactIndex").asInt());
+            var evidence=item.get("evidence").get(row.get("evidenceIndex").asInt());
+            assertThat(row.get("revision")).isEqualTo(evidence.get("revision"));
+            assertThat(row.get("origin")).isEqualTo(evidence.get("origin"));
+            names.add(item.get("component").asText());
+        }
+        assertThat(names).doesNotHaveDuplicates();
+        return names;
+    }
+
+    @Test void ranksInternalChangesWithStableTiesAndNoDoubleCounting(@TempDir Path repo) throws Exception {
+        RevisionStoreTest.git(repo,"init","-b","main");
+        var source=repo.resolve("A.java");
+        String code="class A { int x(){return 1;} int y(){return 1;} } class C { A a; } class B { A a; } class D { B b; }";
+        Files.writeString(source,code);
+        String base=saveRevision(repo,"base");
+        Files.writeString(source,code.replace("return 1","return 2"));
+        String target=saveRevision(repo,"two internal changes");
+        var body=json.writeValueAsString(Map.of("projectName","Ties","projectPath",repo.toString(),"language","Java"));
+        long id=send("POST","",body,201).get("id").asLong();
+        String path="/"+id+"/changes";
+        var report=compare(path,base,target);
+        assertThat(ranked(report)).containsExactly(".::B",".::C",".::D");
+        var rows=report.get("risk").get("findings");
+        for(var row:rows){
+            assertThat(row.get("priority").asText()).isEqualTo("LOW");
+            assertThat(row.get("originCount").asInt()).isEqualTo(2);
+        }
+        assertThat(rows.get(0).get("direct").asBoolean()).isTrue();
+        assertThat(rows.get(2).get("direct").asBoolean()).isFalse();
+        var stored=db.queryForObject("SELECT report FROM impactgraph_comparisons WHERE project_id=?",String.class,id);
+        assertThat(json.readTree(stored).has("risk")).isFalse();
+        assertThat(compare(path,base,target)).isEqualTo(report);
+        assertThat(compare(path,target,target).get("risk").get("findings").size()).isZero();
+        Files.writeString(repo.resolve("Broken.java"),"class Invalid {");
+        String incomplete=saveRevision(repo,"missing coverage");
+        var limited=compare(path,base,incomplete).get("risk");
+        assertThat(limited.get("limitedCoverage").asBoolean()).isTrue();
+        assertThat(limited.get("findings").get(0).get("priority").asText()).isEqualTo("REVIEW_REQUIRED");
+    }
+
     private JsonNode send(String method, String path, String body, int status) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(
                         URI.create("http://localhost:" + port + "/api/projects" + path))
@@ -421,5 +476,37 @@ class BackendApplicationTests {
         assertThat(response.statusCode()).as("response to %s %s: %s", method, path, response.body())
                 .isEqualTo(status);
         return json.readTree(response.body());
+    }
+
+    // Windows shares the test output directory for com.ImpactGraph and com.impactgraph.
+    private final com.impactgraph.backend.changes.RiskChecks riskChecks =
+            new com.impactgraph.backend.changes.RiskChecks();
+
+    @Test void filtersBeforeLimitAndRanksLateMismatch() {
+        riskChecks.filtersBeforeLimitAndRanksLateMismatch();
+    }
+
+    @Test void typedReasonNeedsExactConsumerAndLegacyIsExplicit() {
+        riskChecks.typedReasonNeedsExactConsumerAndLegacyIsExplicit();
+    }
+
+    @Test void tiesFollowProvenanceAndGlobalUnknownsRemainVisible() {
+        riskChecks.tiesFollowProvenanceAndGlobalUnknownsRemainVisible();
+    }
+
+    @Test void malformedPathsNeverBecomeLow() {
+        riskChecks.malformedPathsNeverBecomeLow();
+    }
+
+    @Test void validatesAnalyzerRelationshipsAndLocations() {
+        riskChecks.validatesAnalyzerRelationshipsAndLocations();
+    }
+
+    @Test void rejectsCyclesAndKeepsOriginalEvidenceIndices() {
+        riskChecks.rejectsCyclesAndKeepsOriginalEvidenceIndices();
+    }
+
+    @Test void diagnosesMalformedReferencesAndSavedStructures() {
+        riskChecks.diagnosesMalformedReferencesAndSavedStructures();
     }
 }

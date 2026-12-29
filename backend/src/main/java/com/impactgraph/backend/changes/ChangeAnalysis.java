@@ -8,14 +8,24 @@ final class ChangeAnalysis {
     record Change(int origin,String kind,String before,String after,String service,String member,
                   String oldSource,String newSource,String consequence) {}
     record Delta(String operation,Edge edge) {}
+    enum Reason {
+        V1_STATIC_MISMATCH, V1_REACHABILITY, UNSUPPORTED;
+
+        @com.fasterxml.jackson.annotation.JsonCreator
+        static Reason parse(String value) {
+            for (var reason : values()) if (reason.name().equals(value)) return reason;
+            return UNSUPPORTED;
+        }
+    }
     record PathEvidence(int origin,String revision,int distance,String classification,List<Edge> path,
-                        int incoming,int outgoing,String assessment) {}
+                        int incoming,int outgoing,String assessment, Reason reason) {}
     record Impact(String component,String service,List<PathEvidence> evidence) {}
     record Unknown(String status,String reference,String source) {}
     record Result(String base,String target,Coverage before,Coverage after,List<RevisionStore.FileChange> files,
                   List<Change> changes,List<Delta> relationships,List<Unknown> references,
                   List<Impact> impacts,List<String> warnings,long elapsedMs) {}
 
+    private final Set<Integer> withdrawn = new HashSet<>();
     private final RevisionGraph base,target;
     private final List<Change> changes=new ArrayList<>();
     private final List<Delta> deltas=new ArrayList<>();
@@ -106,11 +116,13 @@ final class ChangeAnalysis {
         if(kind.contains("CONTRACT")) consequence="Potential API behavior or schema change";
         if(kind.startsWith("ENDPOINT") || kind.startsWith("HTTP_")) {
             consequence="Potential API behavior change";
-            if(old!=null && !target.nodes.containsKey(old.id()) && target.invalid.isEmpty() &&
+            if(old!=null && EvidenceContract.withdrawal(kind,old.id(),next==null?"":next.id())
+                    && !target.nodes.containsKey(old.id()) && target.invalid.isEmpty() &&
                     !target.duplicate.contains(old.id()) && base.incoming.getOrDefault(old.id(),List.of()).stream()
-                    .anyMatch(e->target.unknown.keySet().stream().anyMatch(k->k.equals(
-                            e.from()+" "+e.kind()+" "+e.detail()+" UNRESOLVED"))))
+                    .anyMatch(e->EvidenceContract.mismatch(e,target.unknown.keySet()))) {
+                withdrawn.add(changes.size()+1);
                 consequence="Static contract mismatch · unchanged consumer still requests the withdrawn route. Check aliases and runtime overrides.";
+            }
         }
         changes.add(new Change(changes.size()+1,kind,old==null?"":old.id(),next==null?"":next.id(),
                 next==null?old.service():next.service(),member,before,after,consequence));
@@ -222,12 +234,12 @@ final class ChangeAnalysis {
                 var impact=impacts.computeIfAbsent(item.id(),key->new Impact(key,item.service(),new ArrayList<>()));
                 String assessment=path.stream().anyMatch(e->e.kind().equals("HANDLER"))?
                         "Potential API behavior change via class reachability": "Potential dependency impact";
-                if(path.size()==1 && graph==base && change.consequence().startsWith("Static contract")
-                        && target.unknown.containsKey(edge.from()+" "+edge.kind()+" "+edge.detail()+" UNRESOLVED"))
-                    assessment="Static contract mismatch";
+                boolean mismatch=path.size()==1 && graph==base && withdrawn.contains(change.origin())
+                        && EvidenceContract.mismatch(edge,target.unknown.keySet());
+                if(mismatch) assessment="Static contract mismatch";
                 impact.evidence.add(new PathEvidence(change.origin(),graph.hash,path.size(),path.size()==1?"DIRECT":"INDIRECT",
                         path,graph.incoming.getOrDefault(item.id(),List.of()).size(),
-                        graph.outgoing.getOrDefault(item.id(),0),assessment));
+                        graph.outgoing.getOrDefault(item.id(),0),assessment,mismatch ? Reason.V1_STATIC_MISMATCH : Reason.V1_REACHABILITY));
                 remaining--;
             }
         }
