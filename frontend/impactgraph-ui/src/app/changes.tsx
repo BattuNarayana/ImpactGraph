@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Background, Controls, MarkerType, Position, ReactFlow } from "@xyflow/react";
 import { appendHistory } from "@/lib/revision-history";
 import { filterPriorities } from "@/lib/risk-filter";
+import { TestPrioritization } from "./test-prioritization";
 import "./changes.css";
 import "./coverage.css";
 import "./propagation-theme.css";
@@ -208,7 +209,7 @@ function Report({data,api}:{data:Result;api:string}){
   const affected=data.impacts.filter(i=>(i.service+" "+i.component).toLowerCase().includes(filter.toLowerCase()));
   const services=new Set(data.impacts.map(i=>i.service).filter(Boolean));
   const [tab,setTab]=useState("Impact analysis");
-  const tabs=["Impact analysis","Risk review","Semantic changes","Files","Relationships","Coverage"];
+  const tabs=["Impact analysis","Risk review","Test Prioritization","Semantic changes","Files","Relationships","Coverage"];
   return <section className="ci-results">
     <div className="ci-results-heading"><h2>Comparison results</h2><span className="ci-completed">Analysis completed</span></div>
     <div className="ci-report-meta"><span>Base</span><code title={data.base}>{data.base.slice(0,9)}</code><span>→ Target</span><code title={data.target}>{data.target.slice(0,9)}</code><small>Original analysis · {data.elapsedMs} ms</small></div>
@@ -237,6 +238,7 @@ function Report({data,api}:{data:Result;api:string}){
       {tab==="Semantic changes" && <><h2>Semantic changes · {data.changes.length}</h2>{!data.changes.length && <p className="ci-empty">No classified semantic changes.</p>}{data.changes.slice(0,limit).map(c=><div className="ci-evidence-card" key={c.origin}><strong>#{c.origin} · {c.kind} · {c.service}</strong><p>{c.before || "Added"} → {c.after || "Removed"}</p><code>{c.member}</code><div className="grid gap-3 sm:grid-cols-2"><div><small>Base source</small><p>{c.oldSource || "—"}</p></div><div><small>Target source</small><p>{c.newSource || "—"}</p></div></div><p>{c.consequence}</p></div>)}</>}
       {tab==="Files" && <><h2>Changed files · {data.files.length}</h2>{!data.files.length && <p className="ci-empty">No changed files.</p>}{data.files.slice(0,limit).map((f,i)=><div className="ci-evidence-card" key={i}><strong>{f.status}</strong><code>{f.before || "—"} → {f.after || "—"}</code></div>)}</>}
       {tab==="Relationships" && <><h2>Relationship changes · {data.relationships.length}</h2>{!data.relationships.length && <p className="ci-empty">No relationship changes.</p>}{data.relationships.slice(0,limit).map(({edge:e,operation},i)=><div className="ci-evidence-card" key={i}><strong>{operation} · {e.kind}</strong><code>{e.from} → {e.to}</code><p>{e.detail}</p><code>{e.source}</code></div>)}</>}
+      {tab==="Test Prioritization" && <TestPrioritization api={api} data={data}/>}
       {tab==="Risk review" && <RiskPanel api={api} data={data} coverage={()=>setTab("Coverage")}/>}
       {tab==="Coverage" && <Coverage data={data}/>}
       {(tab==="Semantic changes"?data.changes.length:tab==="Files"?data.files.length:tab==="Relationships"?data.relationships.length:0)>limit && <button className="secondary" onClick={()=>more(limit+80)}>Show more evidence</button>}

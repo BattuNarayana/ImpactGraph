@@ -118,6 +118,29 @@ public class ChangeController {
         return result;
     }
 
+    @GetMapping(value="/tests",produces=MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<String> tests(@PathVariable Long project, @RequestParam String base,
+                                        @RequestParam String target) throws IOException {
+        if (!slot.tryAcquire()) return ResponseEntity.status(429).body("{\"message\":\"Comparison busy. Retry shortly.\"}");
+        try {
+            var git=store(project);
+            if (!git.verify(base).equals(base) || !git.verify(target).equals(target))
+                throw new IOException("Use the exact saved revisions.");
+            var rows=db.queryForList("""
+                    SELECT report FROM impactgraph_comparisons
+                    WHERE project_id=? AND base_hash=? AND target_hash=? AND analyzer_version=?
+                    """,String.class,project,base,target,VERSION);
+            if (rows.isEmpty()) return ResponseEntity.notFound().build();
+            var result=replay(json,rows.getFirst());
+            if (!base.equals(result.base()) || !target.equals(result.target())) throw new InvalidReport();
+            var review=TestReview.analyze(graph(project,git,base),graph(project,git,target),result);
+            String body=json.writeValueAsString(review);
+            if (body.length()>4*1024*1024)
+                throw new IOException("Test report exceeds the output limit. Narrow the comparison.");
+            return ResponseEntity.ok(body);
+        } finally {slot.release();}
+    }
+
     @GetMapping("/risk")
     public ResponseEntity<RiskAssessment.Summary> filtered(@PathVariable Long project,
             @RequestParam String base, @RequestParam String target,

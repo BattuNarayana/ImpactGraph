@@ -35,6 +35,7 @@ final class RevisionGraph {
     final Map<String,Set<String>> calls=new TreeMap<>();
     final String hash;
     Coverage coverage;
+    final TestIndex testIndex=new TestIndex();
     RevisionGraph(String hash){this.hash=hash;}
 
     static RevisionGraph build(RevisionStore store,String hash,Path temp) throws IOException {
@@ -49,7 +50,7 @@ final class RevisionGraph {
             }
         }
     }
-    private static String digest(String value) {
+    static String digest(String value) {
         try {return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(UTF_8)));}
         catch(NoSuchAlgorithmException e){throw new IllegalStateException(e);}
     }
@@ -176,6 +177,11 @@ final class RevisionGraph {
             if(e.kind.equals("HANDLER")) controllers.add(e.to);
             incoming.computeIfAbsent(e.to,k->new ArrayList<>()).add(e);
             outgoing.merge(e.from,1,Integer::sum);
+        }
+        for (var entry:sources.entrySet()) if (TestIndex.testPath(entry.getKey())) {
+            if (System.nanoTime()>deadline) throw new IOException("Test discovery timed out.");
+            String mod=module(entry.getKey());
+            testIndex.scan(this,entry.getKey(),entry.getValue(),mod,owners.getOrDefault(mod,""));
         }
         coverage=new Coverage(material.files(),material.bytes(),parsed,nodes.size(),edges.size(),owners.size(),
                 report.handlers().size(),report.clients().size(),resolved,partial,ambiguous,unresolved);
