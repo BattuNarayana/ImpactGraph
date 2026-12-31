@@ -336,6 +336,130 @@ class BackendApplicationTests {
         assertThat(RevisionStoreTest.git(repo,"status","--porcelain")).isEmpty();
     }
 
+    private JsonNode testReview(String path,String base,String target) throws Exception {
+        return send("GET",path+"/tests?base="+base+"&target="+target,null,200);
+    }
+
+    private JsonNode testByName(JsonNode review,String method) {
+        for(var row:review.get("rows"))
+            if(row.get("test").get("method").asText().equals(method)) return row;
+        throw new AssertionError("Missing test "+method);
+    }
+
+    @Test void ranksOnlyTargetDeclarationsAcrossServiceChanges(@TempDir Path repo) throws Exception {
+        Path fixture=Path.of("../examples/commerce");
+        try(var files=Files.walk(fixture)){
+            for(Path file:files.filter(Files::isRegularFile).toList()){
+                Path dest=repo.resolve(fixture.relativize(file));
+                Files.createDirectories(dest.getParent());
+                Files.copy(file,dest);
+            }
+        }
+        RevisionStoreTest.git(repo,"init","-b","main");
+        Path payment=repo.resolve("payments/src/main/java/payments/Application.java");
+        Path dir=Files.createDirectories(repo.resolve("orders/src/test/java/orders"));
+        Files.writeString(dir.resolve("Consumer.java"),"""
+                package orders;
+                import org.junit.jupiter.api.Test;
+                class Consumer {
+                  PaymentClient client;
+                  @Test void checkout(){client.charge("42");client.charge("42");}
+                  @Test void unrelated(){}
+                  void helper(){}
+                  @org.junit.jupiter.api.Disabled @Test void ignored(){}
+                  @org.junit.jupiter.params.ParameterizedTest void variants(int x){}
+                }
+                """);
+        Files.writeString(payment.resolveSibling("Extra.java"),"""
+                package payments;
+                class Leaf { int x(){return 1;} int y(){return 1;} }
+                class Middle { Leaf leaf; Outer cycle; }
+                class Outer { Middle middle; }
+                """);
+        Path suite=Files.createDirectories(repo.resolve("payments/src/test/java/payments")).resolve("Suite.java");
+        Files.writeString(suite,"""
+                package payments;
+                import org.junit.jupiter.api.Test;
+                class Suite {
+                  @Test void removed(){new Leaf();}
+                  @Test void direct(){new Leaf();}
+                  @Test void indirect(){new Outer();}
+                  @Test void unresolved(){new Unknown();}
+                }
+                @org.springframework.boot.test.context.SpringBootTest
+                class Context { @Test void context(){} }
+                """);
+        Files.writeString(payment.resolveSibling("One.java"),"package one; class Same {}");
+        Files.writeString(payment.resolveSibling("Two.java"),"package two; class Same {}");
+        Files.writeString(dir.resolve("AmbiguousTest.java"),"""
+                package orders;
+                import one.*;
+                import two.*;
+                public class AmbiguousTest {
+                    @org.junit.Test public void ambiguous(){new Same();}
+                }
+                """);
+        String base=saveRevision(repo,"test baseline");
+        Files.writeString(suite,Files.readString(suite).replace("removed()","added()")
+                .replace("direct(){new Leaf();","direct(){new Leaf();new Leaf();"));
+        Files.writeString(payment,Files.readString(payment).replace("@PostMapping","@PutMapping"));
+        Path extra=payment.resolveSibling("Extra.java");
+        Files.writeString(extra,Files.readString(extra).replace("return 1","return 2"));
+        String target=saveRevision(repo,"change APIs and internal methods");
+        long id=send("POST","",json.writeValueAsString(Map.of("projectName","Review","language","Java",
+                "projectPath",repo.toString())),201).get("id").asLong();
+        String path="/"+id+"/changes";
+        compare(path,base,target);
+        JsonNode r=testReview(path,base,target);
+        assertThat(testReview(path,base,target)).isEqualTo(r);
+        var consumer=testByName(r,"checkout");
+        assertThat(consumer.get("match").get("signal").get("risk").asText()).isEqualTo("HIGH");
+        assertThat(consumer.get("match").get("signal").get("revision").asText()).isEqualTo(base);
+        assertThat(consumer.get("revision").asText()).isEqualTo(target);
+        assertThat(consumer.get("test").get("links").size()).isOne();
+        assertThat(testByName(r,"ambiguous").get("diagnostics").toString()).contains("Ambiguous");
+        assertThat(testByName(r,"ambiguous").get("association").asText()).isEqualTo("NONE");
+        assertThat(testByName(r,"indirect").get("match").get("path").size()).isEqualTo(2);
+        assertThat(testByName(r,"indirect").get("association").asText()).isEqualTo("INDIRECT");
+        assertThat(r.get("limited").asBoolean()).isTrue();
+        assertThat(testByName(r,"direct").get("status").asText()).isEqualTo("MODIFIED");
+        assertThat(testByName(r,"added").get("association").asText()).isEqualTo("DIRECT");
+        assertThat(testByName(r,"added").get("status").asText()).isEqualTo("ADDED");
+        assertThat(testByName(r,"removed").get("association").asText()).isEqualTo("BASE_ONLY");
+        assertThat(testByName(r,"unrelated").get("association").asText()).isEqualTo("NONE");
+        assertThat(testByName(r,"ignored").get("association").asText()).isEqualTo("EXCLUDED");
+        assertThat(testByName(r,"variants").get("association").asText()).isEqualTo("EXCLUDED");
+        assertThat(testByName(r,"context").get("association").asText()).isEqualTo("SERVICE");
+        assertThat(testByName(r,"unresolved").get("diagnostics").toString()).contains("Unresolved");
+        assertThat(r.toString()).doesNotContain("helper()");
+        compare(path,target,target);
+        assertThat(testReview(path,target,target).get("ranked").asInt()).isZero();
+    }
+
+    @Test void capsRanksAndReportsAmbiguousTests(@TempDir Path repo) throws Exception {
+        RevisionStoreTest.git(repo,"init","-b","main");
+        Path production=repo.resolve("A.java");
+        Files.writeString(production,"class A { int x(){return 1;} }");
+        String base=saveRevision(repo,"base");
+        Files.writeString(production,"class A { int x(){return 2;} }");
+        String methods=java.util.stream.IntStream.range(0,505).mapToObj(i->
+                "@org.junit.Test public void run"+i+"(){new A();}").collect(java.util.stream.Collectors.joining("\n"));
+        Files.writeString(Files.createDirectories(repo.resolve("src/test/java")).resolve("Suite.java"),
+                "public class Suite {"+methods+"}");
+        String target=saveRevision(repo,"many tests");
+        long id=send("POST","",json.writeValueAsString(Map.of("projectName","Limit","language","Java",
+                "projectPath",repo.toString())),201).get("id").asLong();
+        String path="/"+id+"/changes";
+        compare(path,base,target);
+        var r=testReview(path,base,target);
+        assertThat(r.get("rows").size()).isEqualTo(500);
+        assertThat(r.get("ranked").asInt()).isEqualTo(505);
+        assertThat(r.get("omitted").asInt()).isEqualTo(5);
+        assertThat(r).isEqualTo(testReview(path,base,target));
+        compare(path,base,base);
+        assertThat(testReview(path,base,base).get("targetCount").asInt()).isZero();
+    }
+
     private String saveRevision(Path root,String message) throws Exception {
         RevisionStoreTest.git(root,"add",".");
         RevisionStoreTest.git(root,"commit","-m",message);

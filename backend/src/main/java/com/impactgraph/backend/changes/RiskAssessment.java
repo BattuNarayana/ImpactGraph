@@ -32,6 +32,15 @@ final class RiskAssessment {
     }
 
     static Summary assess(Result report, Priority priority, Severity severity) {
+        return project(report,priority,severity,LIMIT);
+    }
+
+    // Only the internal test selector needs the full bounded Phase III set.
+    static Summary forTests(Result report) {
+        return project(report,null,null,12000);
+    }
+
+    private static Summary project(Result report, Priority priority, Severity severity, int limit) {
         int fresh = 0, prior = 0, gone = 0, invalid = 0, badRefs = 0;
         var excluded = new TreeMap<Integer,List<Integer>>();
         var unresolved = new HashSet<String>();
@@ -82,7 +91,7 @@ final class RiskAssessment {
             }
         }
         findings.sort(ORDER.thenComparing(f -> report.impacts().get(f.impactIndex()).component()));
-        int count = Math.min(LIMIT, findings.size());
+        int count = Math.min(limit, findings.size());
         return new Summary(2, total, limited || prior > 0 || invalid > 0, fresh, prior, gone, invalid, badRefs, excluded,
                 findings.size(), count, findings.size()-count, count < findings.size(), priorities, severities,
                 List.copyOf(findings.subList(0,count)));
