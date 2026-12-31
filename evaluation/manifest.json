@@ -1,0 +1,256 @@
+{
+  "schema": 1,
+  "source": "fixture.cjs",
+  "revisions": {
+    "base": "cc94ee8044efab79d47ee7831b575b10f6bedab4",
+    "logic": "9f60c409b9999f9d094223a007d9b6a7346c2ebe",
+    "mixed": "731eb15d4ce275ca675dfaf9c1f2b9e859da29f0",
+    "cap": "dbab4a2da164127ae6424fa92c44fd7531a568fd"
+  },
+  "pairs": {
+    "logic": [
+      "base",
+      "logic"
+    ],
+    "mixed": [
+      "base",
+      "mixed"
+    ],
+    "withdraw": [
+      "logic",
+      "mixed"
+    ],
+    "same": [
+      "base",
+      "base"
+    ],
+    "cap": [
+      "base",
+      "cap"
+    ]
+  },
+  "nodes": [
+    "Kernel",
+    "West",
+    "East",
+    "Join",
+    "Tail",
+    "LoopA",
+    "LoopB",
+    "Policy",
+    "Adapter",
+    "Both",
+    "Spare"
+  ],
+  "ids": {
+    "Dispatch": "buyer::buyer.Dispatch",
+    "Caller": "buyer::buyer.Caller",
+    "Legacy": "buyer::buyer.Legacy",
+    "Async": "buyer::buyer.Async",
+    "Dynamic": "buyer::buyer.Dynamic",
+    "Ambiguous": "buyer::buyer.Ambiguous",
+    "Island": "idle::idle.Island",
+    "Gateway": "service:router",
+    "Ship": "api:vendor GET /ship",
+    "Rate": "api:vendor GET /rate",
+    "Book": "api:vendor POST /book",
+    "Buyer": "service:buyer"
+  },
+  "edges": {
+    "JAVA_TYPE": [
+      "West Kernel",
+      "East Kernel",
+      "Join West",
+      "Join East",
+      "Tail Join",
+      "LoopA LoopB",
+      "LoopA Kernel",
+      "LoopB LoopA",
+      "Adapter Policy",
+      "Both Kernel",
+      "Both Policy"
+    ],
+    "CALL": [
+      "West Kernel"
+    ],
+    "OpenFeign": [
+      "Dispatch Ship"
+    ],
+    "RestTemplate": [
+      "Legacy Rate"
+    ],
+    "WebClient": [
+      "Async Book"
+    ],
+    "Gateway": [
+      "Gateway Ship"
+    ],
+    "SERVICE_ROUTE": [
+      "Gateway Buyer"
+    ]
+  },
+  "impacts": {
+    "Kernel": {
+      "West": 1,
+      "East": 1,
+      "Join": 2,
+      "Tail": 3,
+      "LoopA": 1,
+      "LoopB": 2,
+      "Both": 1
+    },
+    "Policy": {
+      "Adapter": 1,
+      "Both": 1
+    },
+    "Ship": {
+      "Dispatch": 1,
+      "Caller": 2,
+      "Gateway": 1
+    },
+    "Rate": {
+      "Legacy": 1
+    },
+    "Book": {
+      "Async": 1
+    }
+  },
+  "origins": {
+    "Kernel": "METHOD_IMPLEMENTATION",
+    "Policy": "METHOD_SIGNATURE",
+    "Ship": "HTTP_METHOD",
+    "Rate": "ENDPOINT_PATH",
+    "Book": "ENDPOINT_REMOVED"
+  },
+  "extraPath": [
+    "Caller Dispatch"
+  ],
+  "mismatch": [
+    "Dispatch Ship",
+    "Legacy Rate",
+    "Async Book",
+    "Gateway Ship"
+  ],
+  "tests": {
+    "owner": "atlas::atlas.Spec#",
+    "others": {
+      "remote": "buyer::buyer.ClientSpec#remote()",
+      "hidden": "atlas::neg.Shadow#hidden()",
+      "conflict": "atlas::neg2.Conflict#conflict()"
+    },
+    "present": [
+      "alphabetical",
+      "core",
+      "via",
+      "shared",
+      "cycle",
+      "added",
+      "mock",
+      "unresolved",
+      "remote",
+      "conflict"
+    ],
+    "excluded": [
+      "disabled",
+      "hidden"
+    ],
+    "absent": [
+      "helper",
+      "removed"
+    ],
+    "direct": [
+      "core",
+      "added",
+      "mock"
+    ],
+    "indirect": [
+      "via",
+      "shared",
+      "cycle"
+    ],
+    "controls": [
+      "alphabetical"
+    ],
+    "unscored": [
+      "unresolved",
+      "conflict"
+    ],
+    "life": {
+      "added": "ADDED",
+      "removed": "REMOVED",
+      "core": "MODIFIED"
+    }
+  },
+  "risk": {
+    "mixed": [
+      [
+        "Dispatch",
+        "Legacy",
+        "Async"
+      ],
+      [
+        "Adapter",
+        "Both"
+      ],
+      [
+        "West",
+        "East",
+        "LoopA"
+      ],
+      [
+        "Tail",
+        "LoopB"
+      ]
+    ],
+    "logic": [
+      [
+        "West",
+        "East",
+        "LoopA",
+        "Both"
+      ],
+      [
+        "Join",
+        "LoopB"
+      ],
+      [
+        "Tail"
+      ]
+    ],
+    "withdraw": [
+      [
+        "Dispatch",
+        "Legacy",
+        "Async"
+      ],
+      [
+        "Adapter",
+        "Both"
+      ],
+      [
+        "Caller"
+      ]
+    ]
+  },
+  "k": [
+    1,
+    3,
+    5
+  ],
+  "negative": [
+    "Clash and conflict use ambiguous wildcard Same",
+    "Dynamic URL and absent Gateway target have no verified endpoint",
+    "Ambiguous duplicate GET /double must remain uncertain",
+    "mock is a field reference only",
+    "Unknown is missing",
+    "hidden is custom and helper unannotated",
+    "missing object, missing edge source, malformed report, 505 extra declarations"
+  ],
+  "rules": [
+    "Base graph. Java exact directed kind x all distinct ordered node pairs. Remote each of 4 mechanisms x Dispatch,Legacy,Async,Gateway x Ship,Rate,Book. SERVICE_ROUTE separate Gateway to Buyer. Collapse duplicate tuples.",
+    "Mixed base-side impacts per named origin and category x atlas nodes plus Island, Dispatch, Caller, Legacy, Async, Gateway except self. Distances count edges. Use only same-revision paths. Reference includes Caller to Dispatch for propagation. Test uncertainty cases outside scored retrieval.",
+    "Logic target discovery includes supported present methods, excludes excluded and absent. Static relevance to Kernel within Spec direct+indirect and alphabetical. Judge direct against changed Kernel, normalize any intermediate winning component by the supplied target reference, not the displayed risk tier. Top k after restricting to seven judged candidates. Unsupported gaps never counted as successes.",
+    "Risk preference by groups from left to right. Earlier broken literal clients before structurally exposed classes before purely internal edits, nearer before farther for internal. No comparisons inside groups. Missing or prior-order ties earn no pair credit. Top group overlap at its size, missing penalized. Reference is author judgment, no independent human review.",
+    "Direct and transitive baselines on observed base edges projected to the same components, with same named change seeds. Identity-order baseline on observed eligible judged tests. Empty denominators null. Same revision expects empty change, impact and recommendation sets."
+  ]
+}

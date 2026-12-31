@@ -1,0 +1,82 @@
+PASS distinguishesGatewayTargetsAndConfiguredClients(Path)
+PASS typedReasonNeedsExactConsumerAndLegacyIsExplicit
+PASS deletionIsAtomicAcrossVersionsAndIsolatedByProject(Path)
+PASS comparesCommerceHistoryWithoutReplacingTheProject(Path)
+PASS filtersBeforeLimitAndRanksLateMismatch
+PASS tiesFollowProvenanceAndGlobalUnknownsRemainVisible
+PASS resolvesPackagesAndExplainsCycles(Path)
+PASS linksOnlyUniqueLiteralContracts
+PASS validatesAnalyzerRelationshipsAndLocations
+PASS ranksOnlyTargetDeclarationsAcrossServiceChanges(Path)
+PASS diagnosesMalformedReferencesAndSavedStructures
+PASS rejectsCyclesAndKeepsOriginalEvidenceIndices
+PASS discoversServiceContractsThroughHttp
+PASS readsBaseYamlAndLiteralHttpClients(Path)
+PASS distinguishesMovesRenamesSignaturesAndUnsupportedFiles(Path)
+PASS createsScansPersistsAndAnalyzesAProject(Path)
+PASS ranksInternalChangesWithStableTiesAndNoDoubleCounting(Path)
+PASS malformedPathsNeverBecomeLow
+PASS healthChecksTheDatabase
+PASS capsRanksAndReportsAmbiguousTests(Path)
+PASS readsObjectsWithoutTouchingWorkingFiles(Path)
+PASS contextExclusionsAndMockEvidence
+PASS shadowsAndAmbiguitiesDoNotRun
+PASS qualifiedExplicitAndSingleWildcardJUnit
+PASS fractionalOriginIsNotCoerced
+PASS corruptOriginsNeverBecomeSuggestions
+PASS moduleOrderAndRepeatedReferencesKeepStableRank
+PASS lateOnlyMatchAndDuplicateAcrossBoundaries
+PASS additionsAndRemovalsRespectSides
+PASS samePackageShadowFromOtherFile(Path)
+frontend
+PASS tests lint ts build
+tests
+ok 1 - starts at one root and expands either direction without reversing arrows
+ok 2 - handles cycles and preserves shared nodes when one branch collapses
+ok 3 - limits initial rendering and pages high-degree nodes independently
+ok 4 - traces shortest dependency paths through shared classes and cycles
+ok 5 - trace one reachable method, exclude other contracts, partial routes and unrelated clients
+ok 6 - overlapping history pages and retries retain one entry per hash in order
+ok 7 - risk filters intersect without moving or relabeling evidence
+ok 8 - endpoint removal isolates a single provider and terminates cycles
+ok 9 - routes on the same source line are distinct contracts
+ok 10 - test review filters intersect before paging and preserve evidence
+ok 11 - base gaps remain searchable without an associated finding
+# tests 11
+# pass 11
+# fail 0
+score
+ok 1 - set scoring deduplicates repeated evidence and separates both errors
+ok 2 - empty denominators never imply perfect precision
+ok 3 - unranked baseline follows consumer direction through diamond and cycle
+ok 4 - reference ties are ignored and missing items earn no pair credit
+ok 5 - review reference is internally consistent with authored production paths
+ok 6 - test gold and unscored sets do not overlap
+# tests 6
+# pass 6
+# fail 0
+pg
+PASS backend health + project list
+1d76b00d6 e8b747ab5 9 8 { MEDIUM: 7, REVIEW_REQUIRED: 1 } 9576 ms
+PASS origin 999 HTTP 422, missing object HTTP 400
+PASS legacy five, mixed, 422, confirmed typed HIGH 6
+test HTTP 0 5577.517599999992 20 7
+test HTTP 1 4014.2128000000084 0 0
+test HTTP 2 3371.733099999983 0 0
+test HTTP 3 1468.7283999999927 0 0
+test HTTP 4 1106.8077000000048 0 0
+test HTTP 5 2261.9517999999807 6 3
+PASS PetResourceTest MVC MEDIUM and CheckoutTest HIGH
+PASS five legacy selectors, controlled priority, checksums
+PASS populated project list
+saved HTTP ms [372.9545999999973,370.9850999999908,374.4956999999995,384.82340000002296,454.4714999999851,489.48459999999614,466.89419999998063,342.5033000000112,330.63000000000466,315.2428999999829,336.2012999999861,426.71919999999227,412.0901999999769,385.1310999999987,309.9039000000048,317.17519999999786,319.11800000001676,331.70040000000154,335.5301000000036,339.5862999999954,393.7707999999984,413.4695000000065,393.0445999999938]
+Isolated before 79f0c6369a1964457e5339312f433183
+PASS all 5 historical + 5 typed after restart, checksum stable
+PASS all five saved rankings identical, stored payloads unchanged
+Isolated after 79f0c6369a1964457e5339312f433183
+PASS all selectors replayed after restart
+test shutdown complete
+controlled
+PASS five typed and five legacy-format round trips 10|a47e0e69d40b0f7c223d8d5b0c835458
+Direct JDK restart verification
+PASS five typed and five legacy-format round trips 10|a8d38f0164e2e81e3a2db5b4da6532b0
