@@ -21,14 +21,17 @@ export function TestPrioritization({api,data}:{api:string;data:Report}){
   useEffect(()=>{
     const task=new AbortController();
     const params=new URLSearchParams({base:data.base,target:data.target});
-    fetch(api+"/tests?"+params,{signal:AbortSignal.any([task.signal,AbortSignal.timeout(240000)]),cache:"no-store"})
-      .then(async response=>{
-        const result=await response.json().catch(()=>null);
-        if(!response.ok || result?.version!==1 || result.base!==data.base || result.target!==data.target)
-          throw new Error(result?.message || "No matching test report. Both saved Git revisions must be available.");
-        if(!task.signal.aborted)setReview(result);
-      }).catch(e=>{if(!task.signal.aborted)fail(e.message);});
-    return ()=>task.abort();
+    // Let a discarded development mount cancel before it takes the server's comparison slot.
+    const pending=setTimeout(()=>{
+      fetch(api+"/tests?"+params,{signal:AbortSignal.any([task.signal,AbortSignal.timeout(240000)]),cache:"no-store"})
+        .then(async response=>{
+          const result=await response.json().catch(()=>null);
+          if(!response.ok || result?.version!==1 || result.base!==data.base || result.target!==data.target)
+            throw new Error(result?.message || "No matching test report. Both saved Git revisions must be available.");
+          if(!task.signal.aborted)setReview(result);
+        }).catch(e=>{if(!task.signal.aborted)fail(e.message);});
+    },0);
+    return ()=>{clearTimeout(pending);task.abort();};
   },[api,data.base,data.target,attempt]);
   if(error)return <p role="alert">Test evidence unavailable. {error} <button className="secondary" onClick={()=>{fail("");retry(attempt+1);}}>Retry</button></p>;
   if(!review)return <p role="status">Inspecting Java test declarations in both Git revisions…</p>;
@@ -46,6 +49,8 @@ export function TestPrioritization({api,data}:{api:string;data:Report}){
     <h2>Test Prioritization</h2>
     <p className="ci-muted">{review.ranked} ranked · {review.targetCount} target declarations · {review.baseCount} base declarations</p>
     <p className="ci-description">Static review of JUnit sources in src/test/java. No tests ran. An absent link does not rule out impact. Dynamic, parameterized, generated, inherited and non-Java tests may be missing.</p>
+    <p className="ci-muted">Observed declarations (base / target) {review.observedBase} / {review.observedTarget} · Indexed (base / target) {review.baseCount} / {review.targetCount} · Eligible target candidates {review.candidates} · Excluded {review.excludedCount} · Unknown lifecycle {review.unknownCount}</p>
+    <p className="ci-muted">Discovery omissions {review.discoveryOmitted} · Output omissions {review.omitted}. Search and filters cover the {review.rows.length} retained rows only.</p>
     {review.notes.map(note=><p className="ci-warning" key={note}>{note}</p>)}
     <input className="w-full" aria-label="Search tests" placeholder="Find a test, service or component" value={query} onChange={e=>{search(e.target.value);reset();}}/>
     <div className="ci-reference-filters">
@@ -72,6 +77,8 @@ export function TestPrioritization({api,data}:{api:string;data:Report}){
         <code>{row.test.source}</code>
         {row.previousSource && row.association!=="BASE_ONLY" && <p>Base declaration · {row.previousSource}</p>}
         {row.diagnostics.map(issue=><p key={issue} className="ci-warning">{issue}</p>)}
+        {s && !change && <p role="alert">Change evidence unavailable. Do not rely on this selection.</p>}
+        {match?.reference?.kind==="MVC_DECLARATION" && <p>Class-level MVC configuration. No individual method execution was verified.</p>}
         {s && change && <>
           <h3>Why this test</h3>
           <p>{label(row.association)} · Component priority {label(s.risk)}</p>

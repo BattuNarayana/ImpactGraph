@@ -95,6 +95,13 @@ public class ChangeController {
                 || !tree.path("base").isString() || !tree.path("target").isString()) throw new InvalidReport();
         for (String key : List.of("files","changes","relationships","references","impacts","warnings"))
             if (!tree.path(key).isArray()) throw new InvalidReport();
+        // Reject coercion (for example 1.5 to 1) before change IDs become array references.
+        int position=0;
+        for (var change:tree.path("changes")) {
+            var origin=change.path("origin");
+            if (!origin.isIntegralNumber() || !origin.asString().equals(Integer.toString(++position)))
+                throw new InvalidReport();
+        }
         var paths = new ArrayList<tools.jackson.databind.node.ObjectNode>();
         for (var item : tree.path("impacts"))
             for (var path : item.path("evidence"))

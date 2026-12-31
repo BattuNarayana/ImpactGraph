@@ -7,6 +7,7 @@ export type ReviewRow={
     reference:Link|null;path:Edge[]};
 };
 export type TestReview={base:string;target:string;targetCount:number;baseCount:number;eligible:number;ranked:number;
+  observedBase:number;observedTarget:number;candidates:number;excludedCount:number;unknownCount:number;
   omitted:number;discoveryOmitted:number;notes:string[];rows:ReviewRow[]};
 
 export function testPage(rows:ReviewRow[],query:string,association:string,risk:string,status:string,page:number){

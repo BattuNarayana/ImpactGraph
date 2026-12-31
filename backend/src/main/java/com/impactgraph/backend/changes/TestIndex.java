@@ -9,7 +9,33 @@ import static com.impactgraph.backend.changes.RevisionGraph.*;
 
 /** Compact per-revision index. Do not retain syntax trees in the graph cache. */
 final class TestIndex {
-    static final int LIMIT=4000;
+    static final int LIMIT=16_384;
+    // Bound duplicated metadata (especially long method names and repeated MVC literals).
+    private long remainingChars=8_000_000;
+    int observed;
+    private final Set<String> omittedIds=new HashSet<>();
+    int duplicates;
+    private void omit(String id) {
+        omitted++;
+        if (!omittedIds.add(digest(id))) duplicates++;
+    }
+    long associationNanos;
+    private record Names(RevisionGraph graph,String pkg,List<String> imports,Set<String> declared,boolean uncertainWildcard) {
+        boolean matches(String name,String expected) {
+            if (graph.byName.containsKey(expected)) return false;
+            if (name.equals(expected)) return true;
+            if (name.contains(".") || !expected.endsWith("."+name) || declared.contains(name)
+                    || graph.byName.containsKey(pkg.isEmpty()?name:pkg+"."+name)) return false;
+            var exact=imports.stream().filter(i->i.endsWith("."+name)).distinct().toList();
+            if (!exact.isEmpty()) return exact.size()==1 && exact.getFirst().equals(expected);
+            String star=expected.substring(0,expected.lastIndexOf('.')+1)+"*";
+            return !uncertainWildcard && imports.contains(star) && imports.stream().noneMatch(i->i.endsWith(".*") && !i.equals(star));
+        }
+        boolean disabled(AnnotationExpr a) {
+            return matches(a.getNameAsString(),"org.junit.Ignore")
+                    || matches(a.getNameAsString(),"org.junit.jupiter.api.Disabled");
+        }
+    }
     record Link(String component,String source,String kind) {}
     record Test(String id,String module,String service,String owner,String method,String source,
                 String framework,String fingerprint,String excluded,List<Link> links,List<String> issues) {}
@@ -24,28 +50,35 @@ final class TestIndex {
         return ("/"+path).contains("/src/test/java/");
     }
 
-    private static boolean annotation(List<String> imports,String name,String expected) {
-        if (name.equals(expected)) return true;
-        if (!expected.endsWith("."+name) || name.contains(".")) return false;
-        var exact=imports.stream().filter(i->i.endsWith("."+name)).distinct().toList();
-        if (!exact.isEmpty()) return exact.size()==1 && exact.getFirst().equals(expected);
-        String star=expected.substring(0,expected.lastIndexOf('.')+1)+"*";
-        return imports.contains(star) && !(name.equals("Test") && imports.contains("org.junit.*")
-                && imports.contains("org.junit.jupiter.api.*"));
-    }
-
     void scan(RevisionGraph graph, String path, CompilationUnit unit,String mod,String service) {
         var imports=unit.getImports().stream().filter(i->!i.isStatic())
                 .map(i->i.getNameAsString()+(i.isAsterisk()?".*":"")).toList();
         String pkg=unit.getPackageDeclaration().map(p->p.getNameAsString()).orElse("");
+        var declared=new HashSet<String>();
+        for (var decl:unit.findAll(TypeDeclaration.class)) declared.add(decl.getNameAsString());
+        for (var imp:unit.getImports()) if (imp.isStatic() && !imp.isAsterisk())
+            declared.add(imp.getName().getIdentifier());
+        boolean staticStar=unit.getImports().stream().anyMatch(i->i.isStatic() && i.isAsterisk());
         for (var type:unit.findAll(ClassOrInterfaceDeclaration.class)) {
+            // Inherited member types can also shadow on-demand imports.
+            var resolver=new Names(graph,pkg,imports,declared,staticStar || !type.getExtendedTypes().isEmpty()
+                    || !type.getImplementedTypes().isEmpty());
             String owner=type.getFullyQualifiedName().orElse("");
-            boolean spring=type.getAnnotations().stream().anyMatch(a->annotation(imports,a.getNameAsString(),SPRING));
+            boolean spring=type.getAnnotations().stream().anyMatch(a->resolver.matches(a.getNameAsString(),SPRING));
+            boolean unresolvedContext=type.getAnnotations().stream().anyMatch(a->{
+                String n=a.getNameAsString();
+                return switch(a.getName().getIdentifier()) {
+                    case "WebMvcTest" -> !resolver.matches(n,"org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest")
+                            && !resolver.matches(n,"org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest");
+                    case "SpringBootTest" -> !spring;
+                    default -> false;
+                };
+            });
             var controllers=new ArrayList<ClassExpr>();
             for (var annotation:type.getAnnotations()) {
                 String name=annotation.getNameAsString();
-                if (!annotation(imports,name,"org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest")
-                        && !annotation(imports,name,"org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest")) continue;
+                if (!resolver.matches(name,"org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest")
+                        && !resolver.matches(name,"org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest")) continue;
                 if (annotation.isSingleMemberAnnotationExpr())
                     controllers.addAll(annotation.asSingleMemberAnnotationExpr().getMemberValue().findAll(ClassExpr.class));
                 if (annotation.isNormalAnnotationExpr()) for (var pair:annotation.asNormalAnnotationExpr().getPairs())
@@ -56,13 +89,15 @@ final class TestIndex {
             for (var field:type.getFields()) for (var var:field.getVariables()) fields.put(var.getNameAsString(),var);
             for (var m:type.getMethods()) {
                 var names=m.getAnnotations().stream().map(a->a.getNameAsString()).toList();
-                boolean four=names.stream().anyMatch(n->annotation(imports,n,J4));
-                boolean five=names.stream().anyMatch(n->annotation(imports,n,J5));
+                boolean four=names.stream().anyMatch(n->resolver.matches(n,J4));
+                boolean five=names.stream().anyMatch(n->resolver.matches(n,J5));
                 boolean special=m.getAnnotations().stream().anyMatch(a->SPECIAL.contains(a.getName().getIdentifier()));
                 if (!special && !four && !five && m.getAnnotations().stream()
                         .noneMatch(a->a.getName().getIdentifier().equals("Test"))) continue;
-                if (tests.size()>=LIMIT) { omitted++; continue; }
+                observed++;
                 String id=mod+"::"+owner+"#"+m.getSignature().asString();
+                if (tests.containsKey(id)) { conflicts.add(id); duplicates++; continue; }
+                if (tests.size()>=LIMIT || remainingChars<=0) { omit(id); continue; }
                 String reason="";
                 if (four==five || special || path.contains("/generated/") || path.startsWith("generated/")) reason="Unverified or unsupported test annotation";
                 else if (type.isInterface() || type.isAbstract() || !type.isTopLevelType()
@@ -70,10 +105,15 @@ final class TestIndex {
                         || !m.getParameters().isEmpty() || m.getBody().isEmpty()
                         || (four && (!type.isPublic() || !m.isPublic())))
                     reason="Unsupported class or method signature";
-                else if (type.getAnnotations().stream().anyMatch(TestIndex::disabled)
-                        || m.getAnnotations().stream().anyMatch(TestIndex::disabled)) reason="Disabled or ignored";
+                else if (type.getAnnotations().stream().anyMatch(resolver::disabled)
+                        || m.getAnnotations().stream().anyMatch(resolver::disabled)) reason="Disabled or ignored";
+                else if (java.util.stream.Stream.concat(type.getAnnotations().stream(),m.getAnnotations().stream())
+                        .anyMatch(a->Set.of("Disabled","Ignore").contains(a.getName().getIdentifier())))
+                    reason="Unverified exclusion annotation";
+                long start=System.nanoTime();
                 var links=new TreeMap<String,Link>();
                 var issues=new TreeSet<String>();
+                if (unresolvedContext) issues.add("Unverified Spring context annotation");
                 if (reason.isEmpty()) {
                     for (var literal:controllers) link(graph,mod,pkg,imports,literal.getType().asString(),
                             location(path,literal),"MVC_DECLARATION",links,issues);
@@ -91,22 +131,28 @@ final class TestIndex {
                         if (scope instanceof NameExpr n && !locals.contains(n.getNameAsString())) field=n.getNameAsString();
                         if (scope instanceof FieldAccessExpr f && f.getScope().isThisExpr()) field=f.getNameAsString();
                         var v=fields.get(field);
-                        if (v!=null && v.getType() instanceof ClassOrInterfaceType t)
+                        if (v!=null && v.getType() instanceof ClassOrInterfaceType t) {
                             link(graph,mod,pkg,imports,t.getNameWithScope(),location(path,call),
                                     "FIELD_CALL "+call.getNameAsString()+" via "+location(path,v),links,issues);
+                            if (issues.size()+links.size()<32 && v.getParentNode().orElse(null) instanceof FieldDeclaration fd
+                                    && fd.getAnnotations().stream().anyMatch(a->Set.of("Mock","MockBean","MockitoBean","Spy","SpyBean","MockitoSpyBean")
+                                            .contains(a.getName().getIdentifier())))
+                                issues.add("Possible mock or spy field "+field+". Syntactic reference only.");
+                        }
                     }
                 }
+                associationNanos+=System.nanoTime()-start;
                 String framework=(four?"JUnit 4":five?"JUnit Jupiter":"Unsupported")+(spring?" + SpringBootTest":"")
                         +(controllers.isEmpty()?"":" + WebMvcTest");
                 var test=new Test(id,mod,service,owner,m.getNameAsString(),location(path,m),framework,
                         digest(m.toString()+framework+reason+controllers),reason,List.copyOf(links.values()),List.copyOf(issues));
-                if (tests.putIfAbsent(id,test)!=null) conflicts.add(id);
+                remainingChars-=id.length()+test.source().length()+256L;
+                for (var l:links.values()) remainingChars-=l.source().length()+l.kind().length()+l.component().length()+64L;
+                for (var issue:issues) remainingChars-=issue.length()+32L;
+                if (remainingChars<0) { omit(id); continue; }
+                tests.put(id,test);
             }
         }
-    }
-
-    private static boolean disabled(AnnotationExpr a) {
-        return Set.of("Disabled","Ignore").contains(a.getName().getIdentifier());
     }
 
     private static void link(RevisionGraph graph,String mod,String pkg,List<String> imports,String name,
