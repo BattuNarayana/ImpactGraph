@@ -1,0 +1,2360 @@
+{
+  "schema": 1,
+  "inputs": {
+    "base": "cc94ee8044efab79d47ee7831b575b10f6bedab4",
+    "logic": "9f60c409b9999f9d094223a007d9b6a7346c2ebe",
+    "mixed": "731eb15d4ce275ca675dfaf9c1f2b9e859da29f0",
+    "cap": "dbab4a2da164127ae6424fa92c44fd7531a568fd"
+  },
+  "metrics": {
+    "version": 1,
+    "typed": {
+      "JAVA_TYPE": {
+        "tp": 11,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "missing": [],
+        "extra": [],
+        "actual": [
+          "Adapter Policy",
+          "Both Kernel",
+          "Both Policy",
+          "East Kernel",
+          "Join East",
+          "Join West",
+          "LoopA Kernel",
+          "LoopA LoopB",
+          "LoopB LoopA",
+          "Tail Join",
+          "West Kernel"
+        ]
+      },
+      "CALL": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "missing": [],
+        "extra": [],
+        "actual": [
+          "West Kernel"
+        ]
+      },
+      "OpenFeign": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "missing": [],
+        "extra": [],
+        "actual": [
+          "Dispatch Ship"
+        ]
+      },
+      "RestTemplate": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0,
+        "f1": 0,
+        "missing": [
+          "Legacy Rate"
+        ],
+        "extra": [],
+        "actual": []
+      },
+      "WebClient": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "missing": [],
+        "extra": [],
+        "actual": [
+          "Async Book"
+        ]
+      },
+      "Gateway": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "missing": [],
+        "extra": [],
+        "actual": [
+          "Gateway Ship"
+        ]
+      },
+      "SERVICE_ROUTE": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "missing": [],
+        "extra": [],
+        "actual": [
+          "Gateway Buyer"
+        ]
+      }
+    },
+    "impacts": {
+      "overall": {
+        "tp": 13,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1,
+        "recall": 0.9285714285714286,
+        "f1": 0.9629629629629629,
+        "missing": [
+          "Rate Legacy"
+        ],
+        "extra": []
+      },
+      "direct": {
+        "tp": 9,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1,
+        "recall": 0.9,
+        "f1": 0.9473684210526315,
+        "missing": [
+          "Rate Legacy"
+        ],
+        "extra": []
+      },
+      "indirect": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "missing": [],
+        "extra": []
+      },
+      "directOnly": {
+        "tp": 9,
+        "fp": 0,
+        "fn": 5,
+        "precision": 1,
+        "recall": 0.6428571428571429,
+        "f1": 0.782608695652174,
+        "missing": [
+          "Kernel Join",
+          "Kernel LoopB",
+          "Kernel Tail",
+          "Rate Legacy",
+          "Ship Caller"
+        ],
+        "extra": []
+      },
+      "reachable": {
+        "tp": 13,
+        "fp": 0,
+        "fn": 1,
+        "precision": 1,
+        "recall": 0.9285714285714286,
+        "f1": 0.9629629629629629,
+        "missing": [
+          "Rate Legacy"
+        ],
+        "extra": []
+      },
+      "mismatch": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 2,
+        "precision": 1,
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "missing": [
+          "Gateway Ship",
+          "Legacy Rate"
+        ],
+        "extra": []
+      },
+      "paths": [
+        {
+          "seed": "Kernel",
+          "x": "Both",
+          "origin": 1,
+          "distance": 1,
+          "correct": true,
+          "valid": true
+        },
+        {
+          "seed": "Kernel",
+          "x": "East",
+          "origin": 1,
+          "distance": 1,
+          "correct": true,
+          "valid": true
+        },
+        {
+          "seed": "Kernel",
+          "x": "Join",
+          "origin": 1,
+          "distance": 2,
+          "correct": true,
+          "valid": true
+        },
+        {
+          "seed": "Kernel",
+          "x": "LoopA",
+          "origin": 1,
+          "distance": 1,
+          "correct": true,
+          "valid": true
+        },
+        {
+          "seed": "Kernel",
+          "x": "LoopB",
+          "origin": 1,
+          "distance": 2,
+          "correct": true,
+          "valid": true
+        },
+        {
+          "seed": "Kernel",
+          "x": "Tail",
+          "origin": 1,
+          "distance": 3,
+          "correct": true,
+          "valid": true
+        },
+        {
+          "seed": "Kernel",
+          "x": "West",
+          "origin": 1,
+          "distance": 1,
+          "correct": true,
+          "valid": true
+        },
+        {
+          "seed": "Policy",
+          "x": "Adapter",
+          "origin": 2,
+          "distance": 1,
+          "correct": true,
+          "valid": true
+        },
+        {
+          "seed": "Policy",
+          "x": "Both",
+          "origin": 2,
+          "distance": 1,
+          "correct": true,
+          "valid": true
+        },
+        {
+          "seed": "Ship",
+          "x": "Caller",
+          "origin": 10,
+          "distance": 2,
+          "correct": true,
+          "valid": true
+        },
+        {
+          "seed": "Ship",
+          "x": "Dispatch",
+          "origin": 10,
+          "distance": 1,
+          "correct": true,
+          "valid": true
+        },
+        {
+          "seed": "Ship",
+          "x": "Gateway",
+          "origin": 10,
+          "distance": 1,
+          "correct": true,
+          "valid": true
+        },
+        {
+          "seed": "Book",
+          "x": "Async",
+          "origin": 11,
+          "distance": 1,
+          "correct": true,
+          "valid": true
+        }
+      ],
+      "strata": {
+        "Kernel": {
+          "actual": {
+            "Both": 1,
+            "East": 1,
+            "Join": 2,
+            "LoopA": 1,
+            "LoopB": 2,
+            "Tail": 3,
+            "West": 1
+          },
+          "tp": 7,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1,
+          "recall": 1,
+          "f1": 1,
+          "missing": [],
+          "extra": []
+        },
+        "Policy": {
+          "actual": {
+            "Adapter": 1,
+            "Both": 1
+          },
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1,
+          "recall": 1,
+          "f1": 1,
+          "missing": [],
+          "extra": []
+        },
+        "Ship": {
+          "actual": {
+            "Caller": 2,
+            "Dispatch": 1,
+            "Gateway": 1
+          },
+          "tp": 3,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1,
+          "recall": 1,
+          "f1": 1,
+          "missing": [],
+          "extra": []
+        },
+        "Rate": {
+          "actual": {},
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "precision": null,
+          "recall": 0,
+          "f1": 0,
+          "missing": [
+            "Rate Legacy"
+          ],
+          "extra": []
+        },
+        "Book": {
+          "actual": {
+            "Async": 1
+          },
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1,
+          "recall": 1,
+          "f1": 1,
+          "missing": [],
+          "extra": []
+        }
+      },
+      "islandHits": [],
+      "shared": [
+        "Kernel",
+        "Policy"
+      ]
+    },
+    "risk": {
+      "mixed": {
+        "pairs": 37,
+        "correct": 30,
+        "missing": 7,
+        "agreement": 0.8108108108108109,
+        "k": 3,
+        "overlap": 2,
+        "top": [
+          "Async",
+          "Dispatch",
+          "Adapter"
+        ],
+        "order": [
+          "Async",
+          "Dispatch",
+          "Gateway",
+          "Caller",
+          "buyer::buyer.ClientSpec",
+          "api:vendor GET /quote",
+          "Rate",
+          "Ship",
+          "Book",
+          "api:vendor PUT /ship",
+          "Adapter",
+          "Both",
+          "atlas::atlas.Spec",
+          "East",
+          "LoopA",
+          "West",
+          "Join",
+          "LoopB",
+          "Tail"
+        ],
+        "records": [
+          {
+            "id": "Async",
+            "priority": "HIGH",
+            "points": 6,
+            "provenance": true
+          },
+          {
+            "id": "Dispatch",
+            "priority": "HIGH",
+            "points": 6,
+            "provenance": true
+          },
+          {
+            "id": "Gateway",
+            "priority": "MEDIUM",
+            "points": 4,
+            "provenance": true
+          },
+          {
+            "id": "Caller",
+            "priority": "MEDIUM",
+            "points": 3,
+            "provenance": true
+          },
+          {
+            "id": "buyer::buyer.ClientSpec",
+            "priority": "MEDIUM",
+            "points": 3,
+            "provenance": true
+          },
+          {
+            "id": "api:vendor GET /quote",
+            "priority": "MEDIUM",
+            "points": 3,
+            "provenance": true
+          },
+          {
+            "id": "Rate",
+            "priority": "MEDIUM",
+            "points": 3,
+            "provenance": true
+          },
+          {
+            "id": "Ship",
+            "priority": "MEDIUM",
+            "points": 3,
+            "provenance": true
+          },
+          {
+            "id": "Book",
+            "priority": "MEDIUM",
+            "points": 3,
+            "provenance": true
+          },
+          {
+            "id": "api:vendor PUT /ship",
+            "priority": "MEDIUM",
+            "points": 3,
+            "provenance": true
+          },
+          {
+            "id": "Adapter",
+            "priority": "MEDIUM",
+            "points": 2,
+            "provenance": true
+          },
+          {
+            "id": "Both",
+            "priority": "MEDIUM",
+            "points": 2,
+            "provenance": true
+          },
+          {
+            "id": "atlas::atlas.Spec",
+            "priority": "REVIEW_REQUIRED",
+            "points": 1,
+            "provenance": true
+          },
+          {
+            "id": "East",
+            "priority": "REVIEW_REQUIRED",
+            "points": 1,
+            "provenance": true
+          },
+          {
+            "id": "LoopA",
+            "priority": "REVIEW_REQUIRED",
+            "points": 1,
+            "provenance": true
+          },
+          {
+            "id": "West",
+            "priority": "REVIEW_REQUIRED",
+            "points": 1,
+            "provenance": true
+          },
+          {
+            "id": "Join",
+            "priority": "REVIEW_REQUIRED",
+            "points": 0,
+            "provenance": true
+          },
+          {
+            "id": "LoopB",
+            "priority": "REVIEW_REQUIRED",
+            "points": 0,
+            "provenance": true
+          },
+          {
+            "id": "Tail",
+            "priority": "REVIEW_REQUIRED",
+            "points": 0,
+            "provenance": true
+          }
+        ]
+      },
+      "logic": {
+        "pairs": 14,
+        "correct": 14,
+        "missing": 0,
+        "agreement": 1,
+        "k": 4,
+        "overlap": 4,
+        "top": [
+          "Both",
+          "East",
+          "LoopA",
+          "West"
+        ],
+        "order": [
+          "Both",
+          "East",
+          "LoopA",
+          "atlas::atlas.Spec",
+          "West",
+          "Join",
+          "LoopB",
+          "Tail"
+        ],
+        "records": [
+          {
+            "id": "Both",
+            "priority": "REVIEW_REQUIRED",
+            "points": 1,
+            "provenance": true
+          },
+          {
+            "id": "East",
+            "priority": "REVIEW_REQUIRED",
+            "points": 1,
+            "provenance": true
+          },
+          {
+            "id": "LoopA",
+            "priority": "REVIEW_REQUIRED",
+            "points": 1,
+            "provenance": true
+          },
+          {
+            "id": "atlas::atlas.Spec",
+            "priority": "REVIEW_REQUIRED",
+            "points": 1,
+            "provenance": true
+          },
+          {
+            "id": "West",
+            "priority": "REVIEW_REQUIRED",
+            "points": 1,
+            "provenance": true
+          },
+          {
+            "id": "Join",
+            "priority": "REVIEW_REQUIRED",
+            "points": 0,
+            "provenance": true
+          },
+          {
+            "id": "LoopB",
+            "priority": "REVIEW_REQUIRED",
+            "points": 0,
+            "provenance": true
+          },
+          {
+            "id": "Tail",
+            "priority": "REVIEW_REQUIRED",
+            "points": 0,
+            "provenance": true
+          }
+        ]
+      },
+      "withdraw": {
+        "pairs": 11,
+        "correct": 6,
+        "missing": 3,
+        "agreement": 0.5454545454545454,
+        "k": 3,
+        "overlap": 2,
+        "top": [
+          "Async",
+          "Dispatch",
+          "Caller"
+        ],
+        "order": [
+          "Async",
+          "Dispatch",
+          "Gateway",
+          "Caller",
+          "buyer::buyer.ClientSpec",
+          "api:vendor GET /quote",
+          "Rate",
+          "Ship",
+          "Book",
+          "api:vendor PUT /ship",
+          "Adapter",
+          "Both",
+          "atlas::atlas.Spec"
+        ],
+        "records": [
+          {
+            "id": "Async",
+            "priority": "HIGH",
+            "points": 6,
+            "provenance": true
+          },
+          {
+            "id": "Dispatch",
+            "priority": "HIGH",
+            "points": 6,
+            "provenance": true
+          },
+          {
+            "id": "Gateway",
+            "priority": "MEDIUM",
+            "points": 4,
+            "provenance": true
+          },
+          {
+            "id": "Caller",
+            "priority": "MEDIUM",
+            "points": 3,
+            "provenance": true
+          },
+          {
+            "id": "buyer::buyer.ClientSpec",
+            "priority": "MEDIUM",
+            "points": 3,
+            "provenance": true
+          },
+          {
+            "id": "api:vendor GET /quote",
+            "priority": "MEDIUM",
+            "points": 3,
+            "provenance": true
+          },
+          {
+            "id": "Rate",
+            "priority": "MEDIUM",
+            "points": 3,
+            "provenance": true
+          },
+          {
+            "id": "Ship",
+            "priority": "MEDIUM",
+            "points": 3,
+            "provenance": true
+          },
+          {
+            "id": "Book",
+            "priority": "MEDIUM",
+            "points": 3,
+            "provenance": true
+          },
+          {
+            "id": "api:vendor PUT /ship",
+            "priority": "MEDIUM",
+            "points": 3,
+            "provenance": true
+          },
+          {
+            "id": "Adapter",
+            "priority": "MEDIUM",
+            "points": 2,
+            "provenance": true
+          },
+          {
+            "id": "Both",
+            "priority": "MEDIUM",
+            "points": 2,
+            "provenance": true
+          },
+          {
+            "id": "atlas::atlas.Spec",
+            "priority": "REVIEW_REQUIRED",
+            "points": 1,
+            "provenance": true
+          }
+        ]
+      }
+    },
+    "tests": {
+      "discovery": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "missing": [],
+        "extra": []
+      },
+      "ranked": [
+        "mock",
+        "core",
+        "added",
+        "shared",
+        "cycle",
+        "via"
+      ],
+      "alphabetical": [
+        "added",
+        "alphabetical",
+        "core",
+        "cycle",
+        "mock",
+        "shared",
+        "via"
+      ],
+      "recs": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "missing": [],
+        "extra": []
+      },
+      "atK": [
+        {
+          "k": 1,
+          "hits": 1,
+          "recall": 0.16666666666666666,
+          "precision": 1
+        },
+        {
+          "k": 3,
+          "hits": 3,
+          "recall": 0.5,
+          "precision": 1
+        },
+        {
+          "k": 5,
+          "hits": 5,
+          "recall": 0.8333333333333334,
+          "precision": 1
+        }
+      ],
+      "identityAtK": [
+        {
+          "k": 1,
+          "hits": 1,
+          "recall": 0.16666666666666666,
+          "precision": 1
+        },
+        {
+          "k": 3,
+          "hits": 2,
+          "recall": 0.3333333333333333,
+          "precision": 0.6666666666666666
+        },
+        {
+          "k": 5,
+          "hits": 4,
+          "recall": 0.6666666666666666,
+          "precision": 0.8
+        }
+      ],
+      "leaked": [],
+      "status": [
+        [
+          "mock",
+          "DIRECT",
+          "UNCHANGED",
+          "REVIEW_TO_RUN"
+        ],
+        [
+          "core",
+          "DIRECT",
+          "MODIFIED",
+          "REVIEW_TO_RUN"
+        ],
+        [
+          "added",
+          "DIRECT",
+          "ADDED",
+          "REVIEW_TO_RUN"
+        ],
+        [
+          "shared",
+          "INDIRECT",
+          "UNCHANGED",
+          "REVIEW_TO_RUN"
+        ],
+        [
+          "cycle",
+          "INDIRECT",
+          "UNCHANGED",
+          "REVIEW_TO_RUN"
+        ],
+        [
+          "via",
+          "INDIRECT",
+          "UNCHANGED",
+          "REVIEW_TO_RUN"
+        ],
+        [
+          "alphabetical",
+          "NONE",
+          "UNCHANGED",
+          "NO_OBSERVED_LINK"
+        ],
+        [
+          "disabled",
+          "EXCLUDED",
+          "UNCHANGED",
+          "UNSUPPORTED"
+        ],
+        [
+          "removed",
+          "BASE_ONLY",
+          "REMOVED",
+          "CHECK_GAP"
+        ],
+        [
+          "unresolved",
+          "NONE",
+          "UNCHANGED",
+          "NO_OBSERVED_LINK"
+        ],
+        [
+          "hidden",
+          "EXCLUDED",
+          "UNCHANGED",
+          "UNSUPPORTED"
+        ],
+        [
+          "conflict",
+          "NONE",
+          "UNCHANGED",
+          "NO_OBSERVED_LINK"
+        ],
+        [
+          "remote",
+          "NONE",
+          "UNCHANGED",
+          "NO_OBSERVED_LINK"
+        ]
+      ],
+      "lifecycle": [
+        [
+          "added",
+          "ADDED",
+          "ADDED"
+        ],
+        [
+          "removed",
+          "REMOVED",
+          "REMOVED"
+        ],
+        [
+          "core",
+          "MODIFIED",
+          "MODIFIED"
+        ]
+      ],
+      "direct": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "missing": [],
+        "extra": []
+      },
+      "indirect": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1,
+        "missing": [],
+        "extra": []
+      }
+    },
+    "negative": {
+      "unknown": {
+        "atlas::atlas.Clash uses Same": "atlas/src/main/java/atlas/Clash.java:2",
+        "atlas::atlas.Spec uses Unknown": "atlas/src/test/java/atlas/Spec.java:12",
+        "atlas::neg2.Conflict uses Same": "atlas/src/test/java/neg2/Conflict.java:1",
+        "buyer::buyer.Ambiguous OpenFeign buyer.Ambiguous.get → api:vendor GET /double AMBIGUOUS": "buyer/src/main/java/buyer/Clients.java:11",
+        "buyer::buyer.Async uses WebClient": "buyer/src/main/java/buyer/Clients.java:9",
+        "buyer::buyer.Dynamic WebClient buyer.Dynamic.send · static configuration → api:? GET  UNRESOLVED": "buyer/src/main/java/buyer/Clients.java:10",
+        "buyer::buyer.Dynamic uses WebClient": "buyer/src/main/java/buyer/Clients.java:10",
+        "buyer::buyer.Legacy uses RestTemplate": "buyer/src/main/java/buyer/Clients.java:8",
+        "service:router Gateway unknown · /lost/** → /lost/** ·  → api:absent ANY /lost/** UNRESOLVED": "router/src/main/resources/application.yml:19"
+      },
+      "diagnostics": [
+        [
+          "mock",
+          [
+            "Possible mock or spy field fake. Syntactic reference only."
+          ]
+        ],
+        [
+          "disabled",
+          [
+            "Disabled or ignored"
+          ]
+        ],
+        [
+          "removed",
+          [
+            "No target declaration for this ID"
+          ]
+        ],
+        [
+          "unresolved",
+          [
+            "Unresolved or external Unknown at atlas/src/test/java/atlas/Spec.java:12"
+          ]
+        ],
+        [
+          "hidden",
+          [
+            "Unverified or unsupported test annotation"
+          ]
+        ],
+        [
+          "conflict",
+          [
+            "Ambiguous Same at atlas/src/test/java/neg2/Conflict.java:1"
+          ]
+        ]
+      ],
+      "legacyRiskEqual": true,
+      "malformed": "rejected",
+      "missingRevision": "unavailable",
+      "missingSource": {
+        "version": 2,
+        "total": 19,
+        "limitedCoverage": true,
+        "newReferences": 2,
+        "preExisting": 9,
+        "noLongerObserved": 0,
+        "invalidPaths": 2,
+        "invalidReferences": 0,
+        "excludedEvidence": {
+          "14": [
+            1
+          ],
+          "17": [
+            1
+          ]
+        },
+        "matching": 19,
+        "retained": 19,
+        "omitted": 0,
+        "truncated": false,
+        "priorityCounts": {
+          "HIGH": 0,
+          "MEDIUM": 0,
+          "REVIEW_REQUIRED": 19,
+          "LOW": 0
+        },
+        "severityCounts": {
+          "MISMATCH": 0,
+          "CONTRACT": 3,
+          "STRUCTURAL": 10,
+          "IMPLEMENTATION": 6
+        },
+        "findings": [
+          {
+            "impactIndex": 18,
+            "evidenceIndex": 1,
+            "origin": 10,
+            "revision": "cc94ee8044efab79d47ee7831b575b10f6bedab4",
+            "originCount": 3,
+            "priority": "REVIEW_REQUIRED",
+            "severity": "CONTRACT",
+            "severityPoints": 2,
+            "exposurePoints": 2,
+            "direct": true,
+            "endpoint": true,
+            "quality": "LIMITED_PATH"
+          },
+          {
+            "impactIndex": 15,
+            "evidenceIndex": 1,
+            "origin": 10,
+            "revision": "cc94ee8044efab79d47ee7831b575b10f6bedab4",
+            "originCount": 4,
+            "priority": "REVIEW_REQUIRED",
+            "severity": "CONTRACT",
+            "severityPoints": 2,
+            "exposurePoints": 1,
+            "direct": false,
+            "endpoint": true,
+            "quality": "LIMITED_PATH"
+          },
+          {
+            "impactIndex": 16,
+            "evidenceIndex": 1,
+            "origin": 10,
+            "revision": "cc94ee8044efab79d47ee7831b575b10f6bedab4",
+            "originCount": 4,
+            "priority": "REVIEW_REQUIRED",
+            "severity": "CONTRACT",
+            "severityPoints": 2,
+            "exposurePoints": 1,
+            "direct": false,
+            "endpoint": true,
+            "quality": "LIMITED_PATH"
+          },
+          {
+            "impactIndex": 0,
+            "evidenceIndex": 0,
+            "origin": 7,
+            "revision": "731eb15d4ce275ca675dfaf9c1f2b9e859da29f0",
+            "originCount": 1,
+            "priority": "REVIEW_REQUIRED",
+            "severity": "STRUCTURAL",
+            "severityPoints": 1,
+            "exposurePoints": 2,
+            "direct": true,
+            "endpoint": true,
+            "quality": "LIMITED_PATH"
+          },
+          {
+            "impactIndex": 1,
+            "evidenceIndex": 0,
+            "origin": 7,
+            "revision": "cc94ee8044efab79d47ee7831b575b10f6bedab4",
+            "originCount": 1,
+            "priority": "REVIEW_REQUIRED",
+            "severity": "STRUCTURAL",
+            "severityPoints": 1,
+            "exposurePoints": 2,
+            "direct": true,
+            "endpoint": true,
+            "quality": "LIMITED_PATH"
+          },
+          {
+            "impactIndex": 2,
+            "evidenceIndex": 0,
+            "origin": 8,
+            "revision": "cc94ee8044efab79d47ee7831b575b10f6bedab4",
+            "originCount": 1,
+            "priority": "REVIEW_REQUIRED",
+            "severity": "STRUCTURAL",
+            "severityPoints": 1,
+            "exposurePoints": 2,
+            "direct": true,
+            "endpoint": true,
+            "quality": "LIMITED_PATH"
+          },
+          {
+            "impactIndex": 3,
+            "evidenceIndex": 0,
+            "origin": 6,
+            "revision": "cc94ee8044efab79d47ee7831b575b10f6bedab4",
+            "originCount": 1,
+            "priority": "REVIEW_REQUIRED",
+            "severity": "STRUCTURAL",
+            "severityPoints": 1,
+            "exposurePoints": 2,
+            "direct": true,
+            "endpoint": true,
+            "quality": "LIMITED_PATH"
+          },
+          {
+            "impactIndex": 4,
+            "evidenceIndex": 0,
+            "origin": 8,
+            "revision": "731eb15d4ce275ca675dfaf9c1f2b9e859da29f0",
+            "originCount": 1,
+            "priority": "REVIEW_REQUIRED",
+            "severity": "STRUCTURAL",
+            "severityPoints": 1,
+            "exposurePoints": 2,
+            "direct": true,
+            "endpoint": true,
+            "quality": "LIMITED_PATH"
+          },
+          {
+            "impactIndex": 14,
+            "evidenceIndex": 2,
+            "origin": 15,
+            "revision": "cc94ee8044efab79d47ee7831b575b10f6bedab4",
+            "originCount": 2,
+            "priority": "REVIEW_REQUIRED",
+            "severity": "STRUCTURAL",
+            "severityPoints": 1,
+            "exposurePoints": 2,
+            "direct": true,
+            "endpoint": true,
+            "quality": "LIMITED_PATH"
+          },
+          {
+            "impactIndex": 17,
+            "evidenceIndex": 2,
+            "origin": 14,
+            "revision": "cc94ee8044efab79d47ee7831b575b10f6bedab4",
+            "originCount": 2,
+            "priority": "REVIEW_REQUIRED",
+            "severity": "STRUCTURAL",
+            "severityPoints": 1,
+            "exposurePoints": 2,
+            "direct": true,
+            "endpoint": true,
+            "quality": "LIMITED_PATH"
+          },
+          {
+            "impactIndex": 5,
+            "evidenceIndex": 0,
+            "origin": 2,
+            "revision": "cc94ee8044efab79d47ee7831b575b10f6bedab4",
+            "originCount": 1,
+            "priority": "REVIEW_REQUIRED",
+            "severity": "STRUCTURAL",
+            "severityPoints": 1,
+            "exposurePoints": 1,
+            "direct": true,
+            "endpoint": false,
+            "quality": "LIMITED_PATH"
+          },
+          {
+            "impactIndex": 6,
+            "evidenceIndex": 2,
+            "origin": 2,
+            "revision": "cc94ee8044efab79d47ee7831b575b10f6bedab4",
+            "originCount": 2,
+            "priority": "REVIEW_REQUIRED",
+            "severity": "STRUCTURAL",
+            "severityPoints": 1,
+            "exposurePoints": 1,
+            "direct": true,
+            "endpoint": false,
+            "quality": "LIMITED_PATH"
+          },
+          {
+            "impactIndex": 11,
+            "evidenceIndex": 2,
+            "origin": 2,
+            "revision": "cc94ee8044efab79d47ee7831b575b10f6bedab4",
+            "originCount": 2,
+            "priority": "REVIEW_REQUIRED",
+            "severity": "STRUCTURAL",
+            "severityPoints": 1,
+            "exposurePoints": 0,
+            "direct": false,
+            "endpoint": false,
+            "quality": "LIMITED_PATH"
+          },
+          {
+            "impactIndex": 7,
+            "evidenceIndex": 0,
+            "origin": 1,
+            "revision": "cc94ee8044efab79d47ee7831b575b10f6bedab4",
+            "originCount": 1,
+            "priority": "REVIEW_REQUIRED",
+            "severity": "IMPLEMENTATION",
+            "severityPoints": 0,
+            "exposurePoints": 1,
+            "direct": true,
+            "endpoint": false,
+            "quality": "LIMITED_PATH"
+          },
+          {
+            "impactIndex": 9,
+            "evidenceIndex": 0,
+            "origin": 1,
+            "revision": "cc94ee8044efab79d47ee7831b575b10f6bedab4",
+            "originCount": 1,
+            "priority": "REVIEW_REQUIRED",
+            "severity": "IMPLEMENTATION",
+            "severityPoints": 0,
+            "exposurePoints": 1,
+            "direct": true,
+            "endpoint": false,
+            "quality": "LIMITED_PATH"
+          },
+          {
+            "impactIndex": 13,
+            "evidenceIndex": 0,
+            "origin": 1,
+            "revision": "cc94ee8044efab79d47ee7831b575b10f6bedab4",
+            "originCount": 1,
+            "priority": "REVIEW_REQUIRED",
+            "severity": "IMPLEMENTATION",
+            "severityPoints": 0,
+            "exposurePoints": 1,
+            "direct": true,
+            "endpoint": false,
+            "quality": "LIMITED_PATH"
+          },
+          {
+            "impactIndex": 8,
+            "evidenceIndex": 0,
+            "origin": 1,
+            "revision": "cc94ee8044efab79d47ee7831b575b10f6bedab4",
+            "originCount": 1,
+            "priority": "REVIEW_REQUIRED",
+            "severity": "IMPLEMENTATION",
+            "severityPoints": 0,
+            "exposurePoints": 0,
+            "direct": false,
+            "endpoint": false,
+            "quality": "LIMITED_PATH"
+          },
+          {
+            "impactIndex": 10,
+            "evidenceIndex": 0,
+            "origin": 1,
+            "revision": "cc94ee8044efab79d47ee7831b575b10f6bedab4",
+            "originCount": 1,
+            "priority": "REVIEW_REQUIRED",
+            "severity": "IMPLEMENTATION",
+            "severityPoints": 0,
+            "exposurePoints": 0,
+            "direct": false,
+            "endpoint": false,
+            "quality": "LIMITED_PATH"
+          },
+          {
+            "impactIndex": 12,
+            "evidenceIndex": 0,
+            "origin": 1,
+            "revision": "cc94ee8044efab79d47ee7831b575b10f6bedab4",
+            "originCount": 1,
+            "priority": "REVIEW_REQUIRED",
+            "severity": "IMPLEMENTATION",
+            "severityPoints": 0,
+            "exposurePoints": 0,
+            "direct": false,
+            "endpoint": false,
+            "quality": "LIMITED_PATH"
+          }
+        ]
+      },
+      "cap": [
+        517,
+        500,
+        18,
+        [
+          "Comparison coverage is incomplete. Inspect Coverage.",
+          "Only the first 500 ordered rows are available. Filters search retained rows.",
+          "Some rows have gaps or exclusions."
+        ]
+      ],
+      "same": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "observational": {
+    "before": {
+      "files": 82,
+      "bytes": 157151,
+      "parsed": 64,
+      "components": 93,
+      "edges": 119,
+      "services": 8,
+      "endpoints": 15,
+      "communications": 7,
+      "resolved": 3,
+      "partial": 4,
+      "ambiguous": 0,
+      "unresolved": 0
+    },
+    "after": {
+      "files": 82,
+      "bytes": 159465,
+      "parsed": 64,
+      "components": 93,
+      "edges": 119,
+      "services": 8,
+      "endpoints": 15,
+      "communications": 7,
+      "resolved": 3,
+      "partial": 4,
+      "ambiguous": 0,
+      "unresolved": 0
+    },
+    "base": "1d76b00d683e86b62867a6bf59530f8ab301244f",
+    "target": "e8b747ab522721076cacb5cf688eb8a54ba8c5c9",
+    "changes": 9,
+    "impacts": 8,
+    "ranked": 7,
+    "example": {
+      "test": {
+        "id": "spring-petclinic-customers-service::org.springframework.samples.petclinic.customers.web.PetResourceTest#shouldCreatePetWithoutBodyId()",
+        "module": "spring-petclinic-customers-service",
+        "service": "customers-service",
+        "owner": "org.springframework.samples.petclinic.customers.web.PetResourceTest",
+        "method": "shouldCreatePetWithoutBodyId",
+        "source": "spring-petclinic-customers-service/src/test/java/org/springframework/samples/petclinic/customers/web/PetResourceTest.java:131",
+        "framework": "JUnit Jupiter + WebMvcTest",
+        "fingerprint": "cc55326a663f1bd9ee098d2ca1bf6d0a3587cbef7133c7439476935ba9f6e4f7",
+        "excluded": "",
+        "links": [
+          {
+            "component": "spring-petclinic-customers-service::org.springframework.samples.petclinic.customers.model.OwnerRepository",
+            "source": "spring-petclinic-customers-service/src/test/java/org/springframework/samples/petclinic/customers/web/PetResourceTest.java:134",
+            "kind": "FIELD_CALL findById via spring-petclinic-customers-service/src/test/java/org/springframework/samples/petclinic/customers/web/PetResourceTest.java:45"
+          },
+          {
+            "component": "spring-petclinic-customers-service::org.springframework.samples.petclinic.customers.model.Pet",
+            "source": "spring-petclinic-customers-service/src/test/java/org/springframework/samples/petclinic/customers/web/PetResourceTest.java:133",
+            "kind": "TYPE"
+          },
+          {
+            "component": "spring-petclinic-customers-service::org.springframework.samples.petclinic.customers.model.PetRepository",
+            "source": "spring-petclinic-customers-service/src/test/java/org/springframework/samples/petclinic/customers/web/PetResourceTest.java:135",
+            "kind": "FIELD_CALL findPetTypeById via spring-petclinic-customers-service/src/test/java/org/springframework/samples/petclinic/customers/web/PetResourceTest.java:42"
+          },
+          {
+            "component": "spring-petclinic-customers-service::org.springframework.samples.petclinic.customers.web.PetResource",
+            "source": "spring-petclinic-customers-service/src/test/java/org/springframework/samples/petclinic/customers/web/PetResourceTest.java:34",
+            "kind": "MVC_DECLARATION"
+          }
+        ],
+        "issues": [
+          "Possible mock or spy field ownerRepository. Syntactic reference only.",
+          "Possible mock or spy field petRepository. Syntactic reference only.",
+          "Unresolved or external Exception at spring-petclinic-customers-service/src/test/java/org/springframework/samples/petclinic/customers/web/PetResourceTest.java:132",
+          "Unresolved or external MockMvc at spring-petclinic-customers-service/src/test/java/org/springframework/samples/petclinic/customers/web/PetResourceTest.java:138"
+        ]
+      },
+      "status": "ADDED",
+      "revision": "e8b747ab522721076cacb5cf688eb8a54ba8c5c9",
+      "previousSource": "",
+      "association": "DIRECT",
+      "recommendation": "REVIEW_TO_RUN",
+      "match": {
+        "signal": {
+          "component": "spring-petclinic-customers-service::org.springframework.samples.petclinic.customers.web.PetResource",
+          "risk": "MEDIUM",
+          "origin": 2,
+          "revision": "1d76b00d683e86b62867a6bf59530f8ab301244f",
+          "impactIndex": 3,
+          "evidenceIndex": 0,
+          "tier": 1
+        },
+        "reference": {
+          "component": "spring-petclinic-customers-service::org.springframework.samples.petclinic.customers.web.PetResource",
+          "source": "spring-petclinic-customers-service/src/test/java/org/springframework/samples/petclinic/customers/web/PetResourceTest.java:34",
+          "kind": "MVC_DECLARATION"
+        },
+        "path": []
+      },
+      "diagnostics": [
+        "Possible mock or spy field ownerRepository. Syntactic reference only.",
+        "Possible mock or spy field petRepository. Syntactic reference only.",
+        "Unresolved or external Exception at spring-petclinic-customers-service/src/test/java/org/springframework/samples/petclinic/customers/web/PetResourceTest.java:132",
+        "Unresolved or external MockMvc at spring-petclinic-customers-service/src/test/java/org/springframework/samples/petclinic/customers/web/PetResourceTest.java:138"
+      ]
+    }
+  },
+  "supplement": {
+    "ids": {
+      "conventional": "522a32b5e78b9916d20a9a9afcd63e1fcf5d05e7",
+      "added": "03993e16608aaebfb46442c266a49c4ea3a075c0"
+    },
+    "reference": {
+      "rest": "buyer::buyer.Legacy -> api:vendor GET /rate",
+      "addition": "CLASS_ADDED",
+      "removal": "CLASS_REMOVED",
+      "dependent": "atlas::atlas.UsesAdditional"
+    },
+    "rest": [
+      {
+        "from": "buyer::buyer.Legacy",
+        "to": "api:vendor GET /rate",
+        "kind": "RestTemplate",
+        "detail": "buyer.Legacy.load → api:vendor GET /rate",
+        "source": "buyer/src/main/java/buyer/Clients.java:8"
+      }
+    ],
+    "addition": {
+      "changes": [
+        {
+          "origin": 1,
+          "kind": "CLASS_ADDED",
+          "before": "",
+          "after": "atlas::atlas.Additional",
+          "service": "atlas",
+          "member": "",
+          "oldSource": "",
+          "newSource": "atlas/src/main/java/atlas/Additional.java:1",
+          "consequence": "Potential implementation impact"
+        },
+        {
+          "origin": 2,
+          "kind": "CLASS_ADDED",
+          "before": "",
+          "after": "atlas::atlas.UsesAdditional",
+          "service": "atlas",
+          "member": "",
+          "oldSource": "",
+          "newSource": "atlas/src/main/java/atlas/Additional.java:1",
+          "consequence": "Potential implementation impact"
+        },
+        {
+          "origin": 3,
+          "kind": "DEPENDENCY_ADDED",
+          "before": "",
+          "after": "atlas::atlas.UsesAdditional",
+          "service": "atlas",
+          "member": "JAVA_TYPE → atlas::atlas.Additional",
+          "oldSource": "",
+          "newSource": "atlas/src/main/java/atlas/Additional.java:1",
+          "consequence": "Potential implementation impact"
+        }
+      ],
+      "impacts": [
+        {
+          "component": "atlas::atlas.UsesAdditional",
+          "service": "atlas",
+          "evidence": [
+            {
+              "origin": 1,
+              "revision": "03993e16608aaebfb46442c266a49c4ea3a075c0",
+              "distance": 1,
+              "classification": "DIRECT",
+              "path": [
+                {
+                  "from": "atlas::atlas.UsesAdditional",
+                  "to": "atlas::atlas.Additional",
+                  "kind": "JAVA_TYPE",
+                  "detail": "Additional",
+                  "source": "atlas/src/main/java/atlas/Additional.java:1"
+                }
+              ],
+              "incoming": 0,
+              "outgoing": 1,
+              "assessment": "Potential dependency impact",
+              "reason": "V1_REACHABILITY"
+            }
+          ]
+        }
+      ]
+    },
+    "removal": {
+      "changes": [
+        {
+          "origin": 1,
+          "kind": "CLASS_REMOVED",
+          "before": "atlas::atlas.Additional",
+          "after": "",
+          "service": "atlas",
+          "member": "",
+          "oldSource": "atlas/src/main/java/atlas/Additional.java:1",
+          "newSource": "",
+          "consequence": "Potential implementation impact"
+        },
+        {
+          "origin": 2,
+          "kind": "CLASS_REMOVED",
+          "before": "atlas::atlas.UsesAdditional",
+          "after": "",
+          "service": "atlas",
+          "member": "",
+          "oldSource": "atlas/src/main/java/atlas/Additional.java:1",
+          "newSource": "",
+          "consequence": "Potential implementation impact"
+        },
+        {
+          "origin": 3,
+          "kind": "DEPENDENCY_REMOVED",
+          "before": "atlas::atlas.UsesAdditional",
+          "after": "",
+          "service": "atlas",
+          "member": "JAVA_TYPE → atlas::atlas.Additional",
+          "oldSource": "atlas/src/main/java/atlas/Additional.java:1",
+          "newSource": "",
+          "consequence": "Potential implementation impact"
+        }
+      ],
+      "impacts": [
+        {
+          "component": "atlas::atlas.UsesAdditional",
+          "service": "atlas",
+          "evidence": [
+            {
+              "origin": 1,
+              "revision": "03993e16608aaebfb46442c266a49c4ea3a075c0",
+              "distance": 1,
+              "classification": "DIRECT",
+              "path": [
+                {
+                  "from": "atlas::atlas.UsesAdditional",
+                  "to": "atlas::atlas.Additional",
+                  "kind": "JAVA_TYPE",
+                  "detail": "Additional",
+                  "source": "atlas/src/main/java/atlas/Additional.java:1"
+                }
+              ],
+              "incoming": 0,
+              "outgoing": 1,
+              "assessment": "Potential dependency impact",
+              "reason": "V1_REACHABILITY"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "summary": {
+    "rebuild": {
+      "changeTotal": {
+        "n": 10,
+        "median": 2.4991,
+        "p95": null,
+        "max": 9.1485
+      },
+      "compareThroughRisk": {
+        "n": 10,
+        "median": 2212.08825,
+        "p95": null,
+        "max": 3726.3035
+      },
+      "decodeAndRisk": {
+        "n": 10,
+        "median": 6.6507,
+        "p95": null,
+        "max": 24.4954
+      },
+      "diff": {
+        "n": 10,
+        "median": 522.2755500000001,
+        "p95": null,
+        "max": 936.6907
+      },
+      "discovery": {
+        "n": 10,
+        "median": 8.757100000000001,
+        "p95": null,
+        "max": 28.9993
+      },
+      "extract": {
+        "n": 10,
+        "median": 1230.5059,
+        "p95": null,
+        "max": 2320.9494
+      },
+      "graphResidual": {
+        "n": 10,
+        "median": 381.46124999999995,
+        "p95": null,
+        "max": 651.847
+      },
+      "link": {
+        "n": 10,
+        "median": 1.7137,
+        "p95": null,
+        "max": 10.4379
+      },
+      "parse": {
+        "n": 10,
+        "median": 80.0334,
+        "p95": null,
+        "max": 151.3326
+      },
+      "propagation": {
+        "n": 10,
+        "median": 0.6528,
+        "p95": null,
+        "max": 1.4265
+      },
+      "risk": {
+        "n": 10,
+        "median": 1.50455,
+        "p95": null,
+        "max": 3.0904
+      },
+      "testSelection": {
+        "n": 10,
+        "median": 2.6232499999999996,
+        "p95": null,
+        "max": 7.3339
+      },
+      "throughSelection": {
+        "n": 10,
+        "median": 2214.1165499999997,
+        "p95": null,
+        "max": 3728.4702
+      },
+      "heapMiB": {
+        "n": 10,
+        "median": 13.75,
+        "p95": null,
+        "max": 14.684967041015625
+      }
+    },
+    "cached": {
+      "changeTotal": {
+        "n": 10,
+        "median": 2.3158000000000003,
+        "p95": null,
+        "max": 4.3047
+      },
+      "compareThroughRisk": {
+        "n": 10,
+        "median": 583.5804,
+        "p95": null,
+        "max": 771.1891
+      },
+      "decodeAndRisk": {
+        "n": 10,
+        "median": 5.3175,
+        "p95": null,
+        "max": 10.7862
+      },
+      "diff": {
+        "n": 10,
+        "median": 578.6922500000001,
+        "p95": null,
+        "max": 765.4102
+      },
+      "discovery": {
+        "n": 10,
+        "median": 0,
+        "p95": null,
+        "max": 0
+      },
+      "extract": {
+        "n": 10,
+        "median": 0,
+        "p95": null,
+        "max": 0
+      },
+      "graphResidual": {
+        "n": 10,
+        "median": 0.0008,
+        "p95": null,
+        "max": 0.0019
+      },
+      "link": {
+        "n": 10,
+        "median": 0,
+        "p95": null,
+        "max": 0
+      },
+      "parse": {
+        "n": 10,
+        "median": 0,
+        "p95": null,
+        "max": 0
+      },
+      "propagation": {
+        "n": 10,
+        "median": 0.58725,
+        "p95": null,
+        "max": 1.4606
+      },
+      "risk": {
+        "n": 10,
+        "median": 1.2478500000000001,
+        "p95": null,
+        "max": 3.1144
+      },
+      "testSelection": {
+        "n": 10,
+        "median": 2.23785,
+        "p95": null,
+        "max": 4.3728
+      },
+      "throughSelection": {
+        "n": 10,
+        "median": 585.77535,
+        "p95": null,
+        "max": 775.5619
+      },
+      "heapMiB": {
+        "n": 10,
+        "median": 1,
+        "p95": null,
+        "max": 1.664306640625
+      }
+    },
+    "savedMixedHTTP": {
+      "n": 20,
+      "median": 194.42355000000316,
+      "p95": 218.71999999999753,
+      "max": 222.55259999999544
+    }
+  },
+  "before": {
+    "files": 26,
+    "bytes": 4627,
+    "parsed": 16,
+    "components": 41,
+    "edges": 27,
+    "services": 5,
+    "endpoints": 5,
+    "communications": 7,
+    "resolved": 3,
+    "partial": 1,
+    "ambiguous": 1,
+    "unresolved": 2
+  },
+  "after": {
+    "files": 26,
+    "bytes": 4601,
+    "parsed": 16,
+    "components": 40,
+    "edges": 24,
+    "services": 5,
+    "endpoints": 4,
+    "communications": 7,
+    "resolved": 0,
+    "partial": 2,
+    "ambiguous": 1,
+    "unresolved": 4
+  },
+  "hardware": {
+    "model": "12th Gen Intel(R) Core(TM) i7-12700H",
+    "ram": 16849739776,
+    "arch": "x64",
+    "node": "v22.12.0"
+  },
+  "timing": {
+    "runs": [
+      {
+        "heapDeltaBytes": 14456192,
+        "index": 0,
+        "ns": {
+          "changeTotal": 54721300,
+          "compareThroughRisk": 5216611000,
+          "decodeAndRisk": 386403500,
+          "diff": 608814500,
+          "discovery": 67432600,
+          "extract": 1769637800,
+          "graphResidual": 1903793500,
+          "link": 24201500,
+          "parse": 756147000,
+          "propagation": 13351200,
+          "risk": 31862800,
+          "testSelection": 34037500,
+          "throughSelection": 5250648500
+        },
+        "cached": false,
+        "warmup": true
+      },
+      {
+        "heapDeltaBytes": 1572864,
+        "index": 1,
+        "ns": {
+          "changeTotal": 7421100,
+          "compareThroughRisk": 643052300,
+          "decodeAndRisk": 31183000,
+          "diff": 626754100,
+          "discovery": 0,
+          "extract": 0,
+          "graphResidual": 600,
+          "link": 0,
+          "parse": 0,
+          "propagation": 1876900,
+          "risk": 8876500,
+          "testSelection": 8221100,
+          "throughSelection": 651273400
+        },
+        "cached": true,
+        "warmup": true
+      },
+      {
+        "heapDeltaBytes": 16370856,
+        "index": 2,
+        "ns": {
+          "changeTotal": 9706200,
+          "compareThroughRisk": 4934003100,
+          "decodeAndRisk": 45616400,
+          "diff": 936592300,
+          "discovery": 50785800,
+          "extract": 2485738500,
+          "graphResidual": 1152395000,
+          "link": 5203100,
+          "parse": 289745400,
+          "propagation": 2589300,
+          "risk": 3836800,
+          "testSelection": 10723700,
+          "throughSelection": 4944726800
+        },
+        "cached": false,
+        "warmup": true
+      },
+      {
+        "heapDeltaBytes": 866808,
+        "index": 3,
+        "ns": {
+          "changeTotal": 8354100,
+          "compareThroughRisk": 983453300,
+          "decodeAndRisk": 35307100,
+          "diff": 971588400,
+          "discovery": 0,
+          "extract": 0,
+          "graphResidual": 900,
+          "link": 0,
+          "parse": 0,
+          "propagation": 4613800,
+          "risk": 3509900,
+          "testSelection": 4916600,
+          "throughSelection": 988369900
+        },
+        "cached": true,
+        "warmup": true
+      },
+      {
+        "heapDeltaBytes": -34728528,
+        "index": 4,
+        "ns": {
+          "changeTotal": 9263000,
+          "compareThroughRisk": 3887285400,
+          "decodeAndRisk": 24797800,
+          "diff": 865640200,
+          "discovery": 21721800,
+          "extract": 2056973900,
+          "graphResidual": 732751000,
+          "link": 2786800,
+          "parse": 190264300,
+          "propagation": 4748300,
+          "risk": 7884400,
+          "testSelection": 13717100,
+          "throughSelection": 3901002500
+        },
+        "cached": false,
+        "warmup": true
+      },
+      {
+        "heapDeltaBytes": 1378912,
+        "index": 5,
+        "ns": {
+          "changeTotal": 6694500,
+          "compareThroughRisk": 899748300,
+          "decodeAndRisk": 13894500,
+          "diff": 890858300,
+          "discovery": 0,
+          "extract": 0,
+          "graphResidual": 1200,
+          "link": 0,
+          "parse": 0,
+          "propagation": 2509200,
+          "risk": 2194300,
+          "testSelection": 6327200,
+          "throughSelection": 906075500
+        },
+        "cached": true,
+        "warmup": true
+      },
+      {
+        "heapDeltaBytes": 15398304,
+        "index": 6,
+        "ns": {
+          "changeTotal": 3527300,
+          "compareThroughRisk": 2688283700,
+          "decodeAndRisk": 8090300,
+          "diff": 936690700,
+          "discovery": 8992400,
+          "extract": 1354338400,
+          "graphResidual": 303960300,
+          "link": 1500600,
+          "parse": 76866600,
+          "propagation": 1192500,
+          "risk": 2407400,
+          "testSelection": 5232000,
+          "throughSelection": 2693515700
+        },
+        "cached": false,
+        "warmup": false
+      },
+      {
+        "heapDeltaBytes": 1048576,
+        "index": 7,
+        "ns": {
+          "changeTotal": 3631100,
+          "compareThroughRisk": 425556300,
+          "decodeAndRisk": 5932600,
+          "diff": 421035600,
+          "discovery": 0,
+          "extract": 0,
+          "graphResidual": 800,
+          "link": 0,
+          "parse": 0,
+          "propagation": 948200,
+          "risk": 888800,
+          "testSelection": 1940200,
+          "throughSelection": 427496500
+        },
+        "cached": true,
+        "warmup": false
+      },
+      {
+        "heapDeltaBytes": 14680064,
+        "index": 8,
+        "ns": {
+          "changeTotal": 4531300,
+          "compareThroughRisk": 1931413000,
+          "decodeAndRisk": 13478700,
+          "diff": 405723800,
+          "discovery": 16481100,
+          "extract": 1021563500,
+          "graphResidual": 393693500,
+          "link": 3129200,
+          "parse": 83200200,
+          "propagation": 732200,
+          "risk": 3090400,
+          "testSelection": 7333900,
+          "throughSelection": 1938746900
+        },
+        "cached": false,
+        "warmup": false
+      },
+      {
+        "heapDeltaBytes": 1048576,
+        "index": 9,
+        "ns": {
+          "changeTotal": 3242400,
+          "compareThroughRisk": 647591500,
+          "decodeAndRisk": 6191700,
+          "diff": 641233900,
+          "discovery": 0,
+          "extract": 0,
+          "graphResidual": 800,
+          "link": 0,
+          "parse": 0,
+          "propagation": 1180700,
+          "risk": 3114400,
+          "testSelection": 2343400,
+          "throughSelection": 649934900
+        },
+        "cached": true,
+        "warmup": false
+      },
+      {
+        "heapDeltaBytes": 15204352,
+        "index": 10,
+        "ns": {
+          "changeTotal": 2507700,
+          "compareThroughRisk": 2108190200,
+          "decodeAndRisk": 4822100,
+          "diff": 582801300,
+          "discovery": 8521800,
+          "extract": 1175019900,
+          "graphResidual": 273018300,
+          "link": 1161800,
+          "parse": 63895500,
+          "propagation": 699400,
+          "risk": 1263900,
+          "testSelection": 2442800,
+          "throughSelection": 2110633000
+        },
+        "cached": false,
+        "warmup": false
+      },
+      {
+        "heapDeltaBytes": 1048576,
+        "index": 11,
+        "ns": {
+          "changeTotal": 2383200,
+          "compareThroughRisk": 423328200,
+          "decodeAndRisk": 3990100,
+          "diff": 419730800,
+          "discovery": 0,
+          "extract": 0,
+          "graphResidual": 900,
+          "link": 0,
+          "parse": 0,
+          "propagation": 677100,
+          "risk": 1213300,
+          "testSelection": 1491100,
+          "throughSelection": 424819300
+        },
+        "cached": true,
+        "warmup": false
+      },
+      {
+        "heapDeltaBytes": -50441912,
+        "index": 12,
+        "ns": {
+          "changeTotal": 9148500,
+          "compareThroughRisk": 2008272400,
+          "decodeAndRisk": 24495400,
+          "diff": 379925900,
+          "discovery": 15179600,
+          "extract": 1034000700,
+          "graphResidual": 465871500,
+          "link": 2746200,
+          "parse": 99249300,
+          "propagation": 1426500,
+          "risk": 2150700,
+          "testSelection": 5880300,
+          "throughSelection": 2014152700
+        },
+        "cached": false,
+        "warmup": false
+      },
+      {
+        "heapDeltaBytes": 933544,
+        "index": 13,
+        "ns": {
+          "changeTotal": 1839300,
+          "compareThroughRisk": 665755900,
+          "decodeAndRisk": 5431400,
+          "diff": 662993500,
+          "discovery": 0,
+          "extract": 0,
+          "graphResidual": 600,
+          "link": 0,
+          "parse": 0,
+          "propagation": 432500,
+          "risk": 922500,
+          "testSelection": 2245100,
+          "throughSelection": 668001000
+        },
+        "cached": true,
+        "warmup": false
+      },
+      {
+        "heapDeltaBytes": 14795096,
+        "index": 14,
+        "ns": {
+          "changeTotal": 2768000,
+          "compareThroughRisk": 2095802900,
+          "decodeAndRisk": 6617000,
+          "diff": 465646100,
+          "discovery": 8417300,
+          "extract": 1170704100,
+          "graphResidual": 369229000,
+          "link": 1926800,
+          "parse": 75838000,
+          "propagation": 606200,
+          "risk": 1273600,
+          "testSelection": 2451100,
+          "throughSelection": 2098254000
+        },
+        "cached": false,
+        "warmup": false
+      },
+      {
+        "heapDeltaBytes": 1358472,
+        "index": 15,
+        "ns": {
+          "changeTotal": 2248400,
+          "compareThroughRisk": 468536600,
+          "decodeAndRisk": 4487700,
+          "diff": 465402100,
+          "discovery": 0,
+          "extract": 0,
+          "graphResidual": 900,
+          "link": 0,
+          "parse": 0,
+          "propagation": 420900,
+          "risk": 885200,
+          "testSelection": 1484000,
+          "throughSelection": 470020600
+        },
+        "cached": true,
+        "warmup": false
+      },
+      {
+        "heapDeltaBytes": 13631488,
+        "index": 16,
+        "ns": {
+          "changeTotal": 1831200,
+          "compareThroughRisk": 1807991700,
+          "decodeAndRisk": 6678500,
+          "diff": 484919600,
+          "discovery": 4620800,
+          "extract": 1022620700,
+          "graphResidual": 236914300,
+          "link": 1131600,
+          "parse": 54752400,
+          "propagation": 722700,
+          "risk": 1201100,
+          "testSelection": 2106100,
+          "throughSelection": 1810097800
+        },
+        "cached": false,
+        "warmup": false
+      },
+      {
+        "heapDeltaBytes": 1048576,
+        "index": 17,
+        "ns": {
+          "changeTotal": 3503400,
+          "compareThroughRisk": 475860600,
+          "decodeAndRisk": 4577400,
+          "diff": 469595400,
+          "discovery": 0,
+          "extract": 0,
+          "graphResidual": 700,
+          "link": 0,
+          "parse": 0,
+          "propagation": 1460600,
+          "risk": 2761100,
+          "testSelection": 3295800,
+          "throughSelection": 479156400
+        },
+        "cached": true,
+        "warmup": false
+      },
+      {
+        "heapDeltaBytes": 14680064,
+        "index": 18,
+        "ns": {
+          "changeTotal": 2100800,
+          "compareThroughRisk": 2581872300,
+          "decodeAndRisk": 11866000,
+          "diff": 485480500,
+          "discovery": 12668600,
+          "extract": 1582765200,
+          "graphResidual": 404367500,
+          "link": 2143600,
+          "parse": 90943100,
+          "propagation": 415600,
+          "risk": 1403000,
+          "testSelection": 2795400,
+          "throughSelection": 2584667700
+        },
+        "cached": false,
+        "warmup": false
+      },
+      {
+        "heapDeltaBytes": 1048576,
+        "index": 19,
+        "ns": {
+          "changeTotal": 2056300,
+          "compareThroughRisk": 755068500,
+          "decodeAndRisk": 6749100,
+          "diff": 751560600,
+          "discovery": 0,
+          "extract": 0,
+          "graphResidual": 800,
+          "link": 0,
+          "parse": 0,
+          "propagation": 701900,
+          "risk": 1450800,
+          "testSelection": 2230600,
+          "throughSelection": 757299100
+        },
+        "cached": true,
+        "warmup": false
+      },
+      {
+        "heapDeltaBytes": 14155776,
+        "index": 20,
+        "ns": {
+          "changeTotal": 2490500,
+          "compareThroughRisk": 3446493800,
+          "decodeAndRisk": 5989400,
+          "diff": 757220400,
+          "discovery": 7716300,
+          "extract": 2086639800,
+          "graphResidual": 471853200,
+          "link": 1481800,
+          "parse": 117485700,
+          "propagation": 546500,
+          "risk": 1606100,
+          "testSelection": 6425500,
+          "throughSelection": 3452919300
+        },
+        "cached": false,
+        "warmup": false
+      },
+      {
+        "heapDeltaBytes": 1048576,
+        "index": 21,
+        "ns": {
+          "changeTotal": 4304700,
+          "compareThroughRisk": 771189100,
+          "decodeAndRisk": 5203600,
+          "diff": 765410200,
+          "discovery": 0,
+          "extract": 0,
+          "graphResidual": 1900,
+          "link": 0,
+          "parse": 0,
+          "propagation": 438400,
+          "risk": 1472300,
+          "testSelection": 4372800,
+          "throughSelection": 775561900
+        },
+        "cached": true,
+        "warmup": false
+      },
+      {
+        "heapDeltaBytes": 14155776,
+        "index": 22,
+        "ns": {
+          "changeTotal": 1260500,
+          "compareThroughRisk": 2315986300,
+          "decodeAndRisk": 3844900,
+          "diff": 647051800,
+          "discovery": 6109800,
+          "extract": 1285991900,
+          "graphResidual": 303484700,
+          "link": 1026400,
+          "parse": 70182700,
+          "propagation": 280500,
+          "risk": 878500,
+          "testSelection": 1613800,
+          "throughSelection": 2317600100
+        },
+        "cached": false,
+        "warmup": false
+      },
+      {
+        "heapDeltaBytes": 524288,
+        "index": 23,
+        "ns": {
+          "changeTotal": 2135500,
+          "compareThroughRisk": 519569300,
+          "decodeAndRisk": 4323300,
+          "diff": 516150600,
+          "discovery": 0,
+          "extract": 0,
+          "graphResidual": 800,
+          "link": 0,
+          "parse": 0,
+          "propagation": 497400,
+          "risk": 1282400,
+          "testSelection": 2046500,
+          "throughSelection": 521615800
+        },
+        "cached": true,
+        "warmup": false
+      },
+      {
+        "heapDeltaBytes": -82871696,
+        "index": 24,
+        "ns": {
+          "changeTotal": 1965100,
+          "compareThroughRisk": 3726303500,
+          "decodeAndRisk": 6622900,
+          "diff": 559070600,
+          "discovery": 28999300,
+          "extract": 2320949400,
+          "graphResidual": 651847000,
+          "link": 10437900,
+          "parse": 151332600,
+          "propagation": 552100,
+          "risk": 1701600,
+          "testSelection": 2166700,
+          "throughSelection": 3728470200
+        },
+        "cached": false,
+        "warmup": false
+      },
+      {
+        "heapDeltaBytes": 1745152,
+        "index": 25,
+        "ns": {
+          "changeTotal": 1692600,
+          "compareThroughRisk": 658309800,
+          "decodeAndRisk": 10786200,
+          "diff": 655605500,
+          "discovery": 0,
+          "extract": 0,
+          "graphResidual": 600,
+          "link": 0,
+          "parse": 0,
+          "propagation": 348600,
+          "risk": 1011100,
+          "testSelection": 3156900,
+          "throughSelection": 661466700
+        },
+        "cached": true,
+        "warmup": false
+      }
+    ],
+    "os": "Windows 11",
+    "processors": 20,
+    "maxHeapBytes": 805306368,
+    "java": "23.0.2"
+  },
+  "pg": {
+    "before": "10|a8d38f0164e2e81e3a2db5b4da6532b0",
+    "after": "10|a8d38f0164e2e81e3a2db5b4da6532b0",
+    "elapsed": [
+      2183.8567000000003,
+      1064.252199999999,
+      629.1994999999988,
+      498.2599999999984,
+      1354.2402999999977
+    ],
+    "saved": [
+      215.2969000000012,
+      211.03369999999995,
+      210.67079999999987,
+      218.71999999999753,
+      207.10109999999986,
+      192.18990000000122,
+      186.00440000000162,
+      194.4120000000039,
+      204.24230000000534,
+      200.943299999999,
+      209.24030000000494,
+      194.43510000000242,
+      200.18540000000212,
+      210.3223999999973,
+      222.55259999999544,
+      204.6880999999994,
+      188.30040000000008,
+      185.5804999999964,
+      186.89480000000185,
+      180.61360000000423,
+      180.8987000000052,
+      179.52560000000085,
+      186.2858000000051
+    ],
+    "observations": [
+      [
+        "939848f94bfcf933cc82baa07f5f7bc5ac4d7e12ac9accd083b7f5feb642c260",
+        "529af6fb1e6779d051edc8e7ad146c3373a3412631ac92cc1663d2b96c691548"
+      ],
+      [
+        "161a88a914da9eced9e18e26d932f4b61580608383e42ae3c7b3e0918d67edba",
+        "4978f75beac53f19fe6ceeff510ce7bdcb9eb006f3dd493aee28f9e68b5ce6d8"
+      ],
+      [
+        "b3d019e1012e9236a7c0003bd97614fa9f9eb5b1c71290854e0960a23209ccac",
+        "0b18f13e60754f837e86b5dd03974e0bed6636ced41dcf3540acba9f04856551"
+      ],
+      [
+        "0f901cac7b435ac427548001e7bae89e3bb0dd181e71c558ed0ef549ce18874e",
+        "bb7c4a506f853e563c98bd89f804e53e84cbba62f621698354b5fe56b301cd5d"
+      ],
+      [
+        "7cb828ce8e8f925475cffdab29dc7a21b955bfa96203ea3e4e5ea59c55c2ef70",
+        "058b35dc74ff2128bcc3868335bfd9bc3f131c3a596b2492b4c8655bfb6e8314"
+      ]
+    ]
+  }
+}
