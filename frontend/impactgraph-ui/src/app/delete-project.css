@@ -1,0 +1,96 @@
+.ig-project-row {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+}
+.ig-project-row .row {
+  min-width: 0;
+  flex: 1;
+  border-bottom: none;
+}
+.ig-project-row .row strong {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.ig-project-row .ig-trash {
+  border: 1px solid transparent;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  background: transparent;
+  color: #fb93a3;
+  border-radius: 9px;
+  margin-right: 8px;
+  cursor: pointer;
+}
+.ig-project-row .ig-trash:hover {
+  background: #fb718518;
+  border-color: #fb71854a;
+}
+dialog.ig-confirm {
+  margin: auto;
+  background: #181d29;
+  color: #f1f5f9;
+  border: 1px solid #3f475b;
+  border-radius: 18px;
+  padding: 24px;
+  width: min(440px, 92vw);
+  box-shadow: 0 28px 90px #0007;
+  overflow-wrap: anywhere;
+}
+.ig-confirm::backdrop {
+  background: #050810bf;
+  backdrop-filter: blur(4px);
+}
+.ig-confirm h2 {
+  font-size: 20px;
+  font-weight: 650;
+}
+.ig-confirm small {
+  color: #b7a3ff;
+}
+.ig-confirm p,
+.ig-deleted {
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 18px 0;
+  color: #c4cddd;
+}
+.ig-confirm p[role="alert"] {
+  color: #ffadba;
+}
+.ig-confirm div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ig-confirm button {
+  padding: 10px 14px;
+  border-radius: 9px;
+  font-size: 14px;
+  background: #303749;
+  color: white;
+  cursor: pointer;
+}
+.ig-confirm button:last-child {
+  background: #be2544;
+}
+.ig-confirm button:disabled,
+.ig-project-row button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.ig-deleted {
+  color: #8be3c1;
+  padding-inline: 16px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .ig-project-row .row > span,
+  .ig-project-row .row > svg:last-child {
+    display: none;
+  }
+}
