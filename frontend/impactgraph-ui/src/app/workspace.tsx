@@ -1,5 +1,6 @@
 
 import ImpactHomeLink from "next/link";
+import { UserButton } from "@clerk/nextjs";
 import type { ReactNode } from "react";
 
 const icons = {
@@ -273,6 +274,9 @@ export function Workspace({
               <Icon name="source" />
               <span>Developer Workspace</span>
             </span>
+          </div>
+          <div style={{ display: "flex", flexShrink: 0, marginInlineStart: 10 }}>
+            <UserButton />
           </div>
         </header>
 

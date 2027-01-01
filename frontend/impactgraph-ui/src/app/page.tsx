@@ -1,5 +1,6 @@
 "use client";
 
+import { useAuth } from "@clerk/nextjs";
 import Link from "next/link";
 import { useState } from "react";
 import "./landing.css";
@@ -148,6 +149,7 @@ const steps = [
 ];
 
 export default function Home() {
+  const { isSignedIn, isLoaded } = useAuth();
   const paused = false;
   return (
     <main className="ig-home">
@@ -177,8 +179,8 @@ export default function Home() {
             <a href="#workflow">How it works</a>
             <a href={repo}>GitHub ↗</a>
           </nav>
-          <Link className="ig-open" href="/workspace">
-            Workspace →
+          <Link className="ig-open" prefetch={false} href={isLoaded && !isSignedIn ? "/sign-in" : "/workspace"}>
+            {isLoaded && !isSignedIn ? "Sign in →" : "Workspace →"}
           </Link>
         </div>
       </header>
@@ -199,7 +201,7 @@ export default function Home() {
             decide which tests to run before you merge.
           </p>
           <div className="ig-actions">
-            <Link href="/workspace" className="ig-primary">
+            <Link href="/workspace" prefetch={false} className="ig-primary">
               Open workspace ↗
             </Link>
             <a href="#demo">Try the graph ↓</a>
