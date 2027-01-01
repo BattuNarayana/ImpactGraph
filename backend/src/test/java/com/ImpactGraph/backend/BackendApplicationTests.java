@@ -22,15 +22,97 @@ import static com.impactgraph.backend.scanner.ServiceContracts.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest(classes = BackendApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+@SpringBootTest(classes = {BackendApplication.class, BackendApplicationTests.Tokens.class}, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "impactgraph.history.roots=${java.io.tmpdir}",
         "spring.datasource.url=jdbc:h2:mem:impactgraph_test;DB_CLOSE_DELAY=-1",
         "spring.datasource.username=sa",
         "spring.datasource.password=",
         "spring.jpa.hibernate.ddl-auto=create-drop",
-        "spring.jpa.show-sql=false"
+        "CLERK_ISSUER=https://test.invalid", "spring.jpa.show-sql=false"
 })
 class BackendApplicationTests {
+
+    @org.springframework.boot.test.context.TestConfiguration
+    static class Tokens {
+        static final String ISSUER = "https://test.invalid";
+        static final String ORIGIN = "http://localhost:3000";
+        static final java.security.KeyPair KEYS = keys();
+        static java.security.KeyPair keys() {
+            try {
+                var generator = java.security.KeyPairGenerator.getInstance("RSA");
+                generator.initialize(2048);
+                return generator.generateKeyPair();
+            } catch(Exception e) { throw new IllegalStateException(e); }
+        }
+        @org.springframework.context.annotation.Bean
+        @org.springframework.context.annotation.Primary
+        org.springframework.security.oauth2.jwt.JwtDecoder testDecoder() {
+            var decoder = org.springframework.security.oauth2.jwt.NimbusJwtDecoder.withPublicKey(
+                (java.security.interfaces.RSAPublicKey)KEYS.getPublic()).build();
+            decoder.setJwtValidator(com.impactgraph.backend.security.ClerkSecurity.validators(ISSUER,ORIGIN));
+            return decoder;
+        }
+        static String token(String user, String origin, long lifetime) throws Exception {
+            var now = java.time.Instant.now();
+            var claims = new com.nimbusds.jwt.JWTClaimsSet.Builder()
+                .issuer(ISSUER).subject(user).claim("azp",origin).claim("sid","sess_testing")
+                .issueTime(java.util.Date.from(now.minusSeconds(300)))
+                .expirationTime(java.util.Date.from(now.plusSeconds(lifetime))).build();
+            var jwt = new com.nimbusds.jwt.SignedJWT(
+                new com.nimbusds.jose.JWSHeader(com.nimbusds.jose.JWSAlgorithm.RS256),claims);
+            jwt.sign(new com.nimbusds.jose.crypto.RSASSASigner(KEYS.getPrivate()));
+            return jwt.serialize();
+        }
+    }
+
+    private String token;
+    @org.junit.jupiter.api.BeforeEach
+    void authenticate() throws Exception {
+        token = Tokens.token("user_owner",Tokens.ORIGIN,600);
+        var jwt = new Tokens().testDecoder().decode(token);
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+            new org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken(jwt,List.of()));
+    }
+    @org.junit.jupiter.api.AfterEach
+    void clearSession() {
+        org.springframework.security.core.context.SecurityContextHolder.clearContext();
+    }
+
+    private long fixture(String body) throws Exception {
+        return projects.create(json.readValue(body,com.impactgraph.backend.entity.Project.class)).getId();
+    }
+
+    private HttpResponse<String> call(String method, String path, String bearer) throws Exception {
+        var b = HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/projects"+path))
+                .method(method,HttpRequest.BodyPublishers.noBody());
+        if (bearer!=null) b.header("Authorization","Bearer "+bearer);
+        return client.send(b.build(),HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test void sessionValidationAndLocalPathProtection() throws Exception {
+        assertThat(call("GET","",null).statusCode()).isEqualTo(401);
+        assertThat(call("GET","","invalid").statusCode()).isEqualTo(401);
+        assertThat(call("GET","",Tokens.token("user_a","https://other.invalid",600)).statusCode()).isEqualTo(401);
+        assertThat(call("GET","",Tokens.token("user_a",Tokens.ORIGIN,-180)).statusCode()).isEqualTo(401);
+        assertThat(call("POST","",token).statusCode()).isEqualTo(405);
+    }
+
+    @Test void ownersOnlyAndNoAutomaticLegacyClaim(@TempDir Path root) throws Exception {
+        var project=projects.createFromGitHub("https://github.com/demo/unique-test",root.toString());
+        String p="/"+project.getId();
+        String other=Tokens.token("user_other",Tokens.ORIGIN,600);
+        assertThat(call("GET","",other).body()).isEqualTo("[]");
+        for (String suffix : List.of("", "/summary", "/graph", "/architecture", "/impact?className=A",
+             "/changes/history","/changes/saved","/changes/risk?base=a&target=b","/changes/tests?base=a&target=b")) {
+            assertThat(call("GET",p+suffix,other).statusCode()).as(suffix).isEqualTo(404);
+        }
+        assertThat(call("POST",p+"/graph",other).statusCode()).isEqualTo(404);
+        assertThat(call("DELETE",p,other).statusCode()).isEqualTo(404);
+        assertThat(call("GET",p,token).statusCode()).isEqualTo(200);
+        db.update("UPDATE projects SET clerk_user_id=NULL WHERE id=?",project.getId());
+        assertThat(call("GET",p,token).statusCode()).isEqualTo(404);
+        assertThat(call("DELETE",p,other).statusCode()).isEqualTo(404);
+    }
 
     @LocalServerPort
     private int port;
@@ -67,7 +149,7 @@ class BackendApplicationTests {
 
         String request = json.writeValueAsString(Map.of(
                 "projectName", "Shop Demo", "language", "Java", "projectPath", source.toString()));
-        long id = send("POST", "", request, 201).get("id").asLong();
+        long id = fixture(request);
         String project = "/" + id;
 
         JsonNode scan = send("POST", project + "/graph", null, 200);
@@ -106,7 +188,7 @@ class BackendApplicationTests {
                 "package demo; class A { C c; B b; } class B { D d; } class C { D d; } class D { A a; }");
         String request = json.writeValueAsString(Map.of(
                 "projectName", "Resolution", "language", "Java", "projectPath", source.toString()));
-        String project = "/" + send("POST", "", request, 201).get("id").asLong();
+        String project = "/" + fixture(request);
         JsonNode graph = send("POST", project + "/graph", null, 200);
         assertThat(graph.get("edges").size()).isEqualTo(8);
         assertThat(graph.get("nodes").toString()).doesNotContain("dup.Conflict");
@@ -138,7 +220,7 @@ class BackendApplicationTests {
     void discoversServiceContractsThroughHttp() throws Exception {
         String body = json.writeValueAsString(Map.of("projectName", "Commerce", "language", "Java",
                 "projectPath", Path.of("../examples/commerce").toAbsolutePath().normalize().toString()));
-        long id = send("POST", "", body, 201).get("id").asLong();
+        long id = fixture(body);
         var report = send("GET", "/" + id + "/architecture", null, 200);
         assertThat(report.get("modules").size()).isEqualTo(5);
         assertThat(report.get("handlers").size()).isEqualTo(8);
@@ -267,7 +349,7 @@ class BackendApplicationTests {
                 """,java.nio.file.StandardOpenOption.APPEND);
         String base=saveRevision(repo,"baseline");
         String request=json.writeValueAsString(Map.of("projectName","Controlled history","language","Java","projectPath",repo.toString()));
-        String api="/"+send("POST","",request,201).get("id").asLong();
+        String api="/"+fixture(request);
         var graph=send("POST",api+"/graph",null,200);
         String path=api+"/changes";
         Files.writeString(payment,Files.readString(payment).replace("return request;", "return request.trim();"));
@@ -292,7 +374,7 @@ class BackendApplicationTests {
         assertThat(compare(path,base,logic)).isEqualTo(report);
         assertThat(ranked(report)).contains("api:payments POST /api/charge","api:payments POST /api/second");
         assertThat(report.get("risk").get("findings").toString()).doesNotContain("HIGH");
-        long replica=send("POST","",request,201).get("id").asLong();
+        long replica=fixture(request);
         assertThat(compare("/"+replica+"/changes",base,logic).get("impacts")).isEqualTo(report.get("impacts"));
         assertThat(send("GET",path+"/saved",null,200).size()).isEqualTo(1);
         assertThat(compare(path,logic,logic).get("changes").size()).isZero();
@@ -406,8 +488,8 @@ class BackendApplicationTests {
         Path extra=payment.resolveSibling("Extra.java");
         Files.writeString(extra,Files.readString(extra).replace("return 1","return 2"));
         String target=saveRevision(repo,"change APIs and internal methods");
-        long id=send("POST","",json.writeValueAsString(Map.of("projectName","Review","language","Java",
-                "projectPath",repo.toString())),201).get("id").asLong();
+        long id=fixture(json.writeValueAsString(Map.of("projectName","Review","language","Java",
+                "projectPath",repo.toString())));
         String path="/"+id+"/changes";
         compare(path,base,target);
         JsonNode r=testReview(path,base,target);
@@ -447,8 +529,8 @@ class BackendApplicationTests {
         Files.writeString(Files.createDirectories(repo.resolve("src/test/java")).resolve("Suite.java"),
                 "public class Suite {"+methods+"}");
         String target=saveRevision(repo,"many tests");
-        long id=send("POST","",json.writeValueAsString(Map.of("projectName","Limit","language","Java",
-                "projectPath",repo.toString())),201).get("id").asLong();
+        long id=fixture(json.writeValueAsString(Map.of("projectName","Limit","language","Java",
+                "projectPath",repo.toString())));
         String path="/"+id+"/changes";
         compare(path,base,target);
         var r=testReview(path,base,target);
@@ -485,7 +567,7 @@ class BackendApplicationTests {
         Files.writeString(repo.resolve("readme.md"),"text");
         String last=saveRevision(repo,"docs");
         var request=json.writeValueAsString(Map.of("projectName","Ast","language","Java","projectPath",repo.toString()));
-        String path="/"+send("POST","",request,201).get("id").asLong()+"/changes";
+        String path="/"+fixture(request)+"/changes";
         var shape=compare(path,first,second);
         assertThat(shape.get("changes").toString()).contains("CLASS_RENAME_CANDIDATE","INHERITANCE_OR_INTERFACE",
                 "CONSTRUCTOR_SIGNATURE","FIELD_TYPE","RETURN_TYPE","ANNOTATIONS_OR_MODIFIERS").doesNotContain("foo(String)");
@@ -507,8 +589,8 @@ class BackendApplicationTests {
         Files.writeString(repo.resolve("A.java"),"class A { B b; } class B {}");
         String hash=saveRevision(repo,"single");
         String body=json.writeValueAsString(Map.of("projectName","Lifecycle","language","Java","projectPath",repo.toString()));
-        long id=send("POST","",body,201).get("id").asLong();
-        long other=send("POST","",body,201).get("id").asLong();
+        long id=fixture(body);
+        long other=fixture(body);
         for(long key:List.of(id,other)){
             send("POST","/"+key+"/graph",null,200);
             compare("/"+key+"/changes",hash,hash);
@@ -567,7 +649,7 @@ class BackendApplicationTests {
         Files.writeString(source,code.replace("return 1","return 2"));
         String target=saveRevision(repo,"two internal changes");
         var body=json.writeValueAsString(Map.of("projectName","Ties","projectPath",repo.toString(),"language","Java"));
-        long id=send("POST","",body,201).get("id").asLong();
+        long id=fixture(body);
         String path="/"+id+"/changes";
         var report=compare(path,base,target);
         assertThat(ranked(report)).containsExactly(".::B",".::C",".::D");
@@ -592,6 +674,7 @@ class BackendApplicationTests {
     private JsonNode send(String method, String path, String body, int status) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(
                         URI.create("http://localhost:" + port + "/api/projects" + path))
+                .header("Authorization","Bearer "+token)
                 .header("Content-Type", "application/json")
                 .method(method, body == null ? HttpRequest.BodyPublishers.noBody()
                         : HttpRequest.BodyPublishers.ofString(body))

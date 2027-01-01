@@ -15,6 +15,14 @@ public class Project {
     @Column(nullable = false, length = 150)
     private String projectName;
 
+    @Column(name = "clerk_user_id", updatable = false, length = 255)
+    private String clerkUserId;
+
+    public void assignOwner(String user) {
+        if (id != null || clerkUserId != null) throw new IllegalStateException("Already assigned");
+        clerkUserId = java.util.Objects.requireNonNull(user);
+    }
+
     @Column(length = 1000)
     private String description;
 

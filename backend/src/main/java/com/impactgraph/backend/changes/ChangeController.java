@@ -153,6 +153,7 @@ public class ChangeController {
             @RequestParam String base, @RequestParam String target,
             @RequestParam(required=false) RiskAssessment.Priority priority,
             @RequestParam(required=false) RiskAssessment.Severity severity) {
+        projects.getById(project);
         if (!slot.tryAcquire()) return ResponseEntity.status(429).build();
         try {
             var rows = db.queryForList("""

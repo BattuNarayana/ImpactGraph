@@ -8,6 +8,7 @@ import com.impactgraph.backend.repository.DependencyEdgeRepository;
 import com.impactgraph.backend.repository.DependencyNodeRepository;
 
 import java.util.List;
+import static com.impactgraph.backend.security.ClerkSecurity.currentUser;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.ConnectionCallback;
 
@@ -29,21 +30,23 @@ public class ProjectService {
     }
 
     public Project create(Project project) {
+        project.assignOwner(currentUser());
         return repository.save(project);
     }
 
     public List<Project> getAll() {
-        return repository.findAll();
+        return repository.findAllByClerkUserId(currentUser());
     }
 
     public Project getById(Long id) {
-        return repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Project not found: " + id));
+        return repository.findByIdAndClerkUserId(id, currentUser())
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.NOT_FOUND, "Project not found"));
     }
 
     // Serialize the final insert with deletion, without holding a lock during analysis.
     private void lockProject(Long id) {
-        if (db.queryForList("SELECT id FROM projects WHERE id=? FOR UPDATE", Long.class, id).isEmpty()) {
+        if (db.queryForList("SELECT id FROM projects WHERE id=? AND clerk_user_id=? FOR UPDATE", Long.class, id, currentUser()).isEmpty()) {
             throw new IllegalArgumentException("Project not found: " + id);
         }
     }
@@ -90,6 +93,7 @@ public class ProjectService {
         project.setDescription("Imported from GitHub: " + repositoryUrl);
         project.setLanguage("Java");
         project.setProjectPath(repositoryPath);
+        project.assignOwner(currentUser());
 
         return repository.save(project);
     }

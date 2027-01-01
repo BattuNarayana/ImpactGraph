@@ -33,8 +33,8 @@ import {
   type BranchLimits, type Direction,
 } from "@/lib/dependency-explorer";
 
-const API_BASE = `${(process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080").replace(/\/+$/, "")}/api/projects`;
-const BACKEND = API_BASE.slice(0, -"/api/projects".length);
+const API_BASE = "/api/projects";
+const BACKEND = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080").replace(/[/]+$/, "");
 
 async function connectionFailure() {
   try {

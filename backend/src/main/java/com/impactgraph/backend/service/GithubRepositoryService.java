@@ -46,7 +46,7 @@ public class GithubRepositoryService {
         Files.createDirectories(repositoryRoot);
 
         Path destination = repositoryRoot
-                .resolve(owner + "-" + repo)
+                .resolve(java.util.UUID.randomUUID().toString())
                 .normalize();
 
         if (!destination.startsWith(repositoryRoot)) {
