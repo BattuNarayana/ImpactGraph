@@ -86,8 +86,12 @@ try {
             '--spring.jpa.show-sql=false', '--spring.datasource.hikari.connection-timeout=5000')
     } finally { $env:DB_PASSWORD = $null }
     Wait-ImpactGraph $server "$api/health" 'Backend'
-    try { $null = Invoke-WebRequest -UseBasicParsing "$api/projects" -TimeoutSec 20 }
-    catch { throw 'Health passed but saved projects could not be read. Check database permissions and schema.' }
+    try {
+        $null = Invoke-WebRequest -UseBasicParsing "$api/projects" -TimeoutSec 20
+        throw 'Anonymous project access was allowed. Check Spring Security.'
+    } catch {
+        if ([int]$_.Exception.Response.StatusCode -ne 401) { throw }
+    }
     Write-Host "Backend and database ready. $api/health"
     if (!$ReuseFrontend) {
         $web = Start-Process $node -WorkingDirectory $ui -WindowStyle Hidden -PassThru -ArgumentList @(

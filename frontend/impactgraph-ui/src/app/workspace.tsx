@@ -1,4 +1,6 @@
 
+import ImpactHomeLink from "next/link";
+import { UserButton } from "@clerk/nextjs";
 import type { ReactNode } from "react";
 
 const icons = {
@@ -218,6 +220,11 @@ export function Workspace({
       <main className="work">
         <header className="crumb workspace-header">
           <nav className="breadcrumb" aria-label="Breadcrumb navigation">
+  <ImpactHomeLink href="/" data-ig-home="" aria-label="Back to ImpactGraph home" title="Back to home"
+    style={{display:"inline-flex",alignItems:"center",gap:5,flexShrink:0,padding:"6px 9px",border:"1px solid #b7a3ff55",borderRadius:8,color:"#cbbaff",fontSize:13,textDecoration:"none"}}>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 11 12 3l9 8v10h-6v-7H9v7H3Z"/></svg>
+    <span className="hidden sm:inline">Home</span>
+  </ImpactHomeLink>
   <button
     type="button"
     className="breadcrumb-link breadcrumb-icon"
@@ -267,6 +274,9 @@ export function Workspace({
               <Icon name="source" />
               <span>Developer Workspace</span>
             </span>
+          </div>
+          <div style={{ display: "flex", flexShrink: 0, marginInlineStart: 10 }}>
+            <UserButton />
           </div>
         </header>
 

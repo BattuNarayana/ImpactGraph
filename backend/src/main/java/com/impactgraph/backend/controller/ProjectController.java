@@ -18,12 +18,6 @@ public class ProjectController {
         this.service = service;
     }
 
-    @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public Project create(@RequestBody Project project) {
-        return service.create(project);
-    }
-
     @GetMapping
     public List<Project> getAll() {
         return service.getAll();
@@ -37,6 +31,7 @@ public class ProjectController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
+        service.getById(id);
         service.delete(id);
     }
 }
