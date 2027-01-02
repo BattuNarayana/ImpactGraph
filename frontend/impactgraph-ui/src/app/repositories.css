@@ -1,0 +1,972 @@
+/* ========================================
+   IMPACTGRAPH — REPOSITORIES
+======================================== */
+
+.igr-root {
+  --igr-panel: #11141f;
+  --igr-border: #ffffff14;
+  --igr-muted: #9ba5bd;
+  --igr-accent: #bca7ff;
+
+  display: flex;
+  flex-direction: column;
+  gap: 34px;
+
+  min-width: 0;
+}
+
+.igr-root button {
+  cursor: pointer;
+}
+
+.igr-root button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.igr-root :focus-visible {
+  outline: 2px solid #bca7ff;
+  outline-offset: 3px;
+}
+
+/* ========================================
+   IMPORT PANEL
+======================================== */
+
+.igr-import {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+
+  padding: 27px;
+
+  border: 1px solid #a78bfa30;
+  border-radius: 18px;
+
+  background:
+    radial-gradient(
+      ellipse at 95% 0%,
+      #8b5cf61c,
+      transparent 60%
+    ),
+    linear-gradient(115deg, #161827, #11131e);
+}
+
+.igr-import-decoration {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+
+  background-image:
+    radial-gradient(
+      #b29aff30 1px,
+      transparent 1px
+    );
+
+  background-size: 17px 17px;
+
+  mask-image: linear-gradient(
+    90deg,
+    transparent 30%,
+    black
+  );
+
+  pointer-events: none;
+}
+
+.igr-import-heading {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+
+  margin-bottom: 23px;
+}
+
+.igr-github-icon {
+  display: grid;
+  place-items: center;
+
+  flex-shrink: 0;
+
+  width: 48px;
+  height: 48px;
+
+  border: 1px solid #ffffff1a;
+  border-radius: 14px;
+
+  background: #ffffff08;
+  color: #f2efff;
+}
+
+.igr-import-heading h2,
+.igr-heading h2 {
+  margin: 0;
+
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.6px;
+
+  color: #f1efff;
+}
+
+.igr-import-heading p {
+  margin: 5px 0 0;
+
+  font-size: 13px;
+  line-height: 1.6;
+
+  color: var(--igr-muted);
+}
+
+.igr-form {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.igr-url,
+.igr-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  flex: 1;
+  min-width: 0;
+
+  padding: 0 15px;
+
+  background: #0b0d16;
+  border: 1px solid #ffffff1c;
+  border-radius: 11px;
+
+  color: #8994ae;
+
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.igr-url:focus-within,
+.igr-search:focus-within {
+  border-color: #a78bfa90;
+  box-shadow: 0 0 0 4px #a78bfa0d;
+}
+
+.igr-url svg,
+.igr-search svg {
+  flex-shrink: 0;
+}
+
+.workspace .igr-root .igr-url input,
+.workspace .igr-root .igr-search input {
+  flex: 1;
+
+  width: 100%;
+  min-width: 0;
+
+  padding: 0;
+  margin: 0;
+
+  background: transparent;
+  border: none;
+  outline: none;
+  box-shadow: none;
+
+  color: #e9e8f5;
+
+  font-size: 13px;
+}
+
+.igr-url input {
+  height: 48px;
+}
+
+.workspace .igr-root input::placeholder {
+  color: #818ba5;
+}
+
+.igr-root .igr-import-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+
+  min-height: 48px;
+  padding: 0 21px;
+
+  background: #bba5ff;
+  color: #18122c;
+
+  border: 1px solid #c6b2ff;
+  border-radius: 11px;
+
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  box-shadow: 0 5px 22px #8b5cf619;
+
+  transition:
+    transform 180ms ease,
+    background 180ms ease;
+}
+
+.igr-import-button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  background: #d0c0ff;
+}
+
+.igr-import-note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+
+  margin-top: 15px;
+
+  font-size: 12px;
+  color: #939db5;
+}
+
+.igr-import-note svg {
+  color: #83d9bd;
+  flex-shrink: 0;
+}
+
+.igr-import-error {
+  margin: 14px 0 0;
+  font-size: 13px;
+  color: #ff9fae;
+}
+
+.igr-spinner {
+  width: 16px;
+  height: 16px;
+
+  border: 2px solid #25194345;
+  border-top-color: #251943;
+  border-radius: 50%;
+
+  animation: igr-spin 700ms linear infinite;
+}
+
+@keyframes igr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ========================================
+   COLLECTION HEADER
+======================================== */
+
+.igr-collection {
+  min-width: 0;
+}
+
+.igr-heading,
+.igr-heading-title,
+.igr-toolbar,
+.igr-layout-switch {
+  display: flex;
+  align-items: center;
+}
+
+.igr-heading {
+  justify-content: space-between;
+  gap: 16px;
+
+  margin-bottom: 19px;
+}
+
+.igr-heading-title {
+  gap: 12px;
+}
+
+.igr-heading-title h2 {
+  font-size: 22px;
+  letter-spacing: -0.8px;
+}
+
+.igr-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 27px;
+  height: 25px;
+
+  padding: 0 8px;
+
+  background: #a78bfa13;
+  border: 1px solid #a78bfa25;
+  border-radius: 8px;
+
+  color: #c3afff;
+
+  font-family: var(--font-geist-mono, monospace);
+  font-size: 12px;
+}
+
+.igr-layout-switch {
+  gap: 3px;
+
+  padding: 4px;
+
+  border: 1px solid var(--igr-border);
+  border-radius: 10px;
+
+  background: #10131e;
+}
+
+.igr-layout-switch button {
+  display: grid;
+  place-items: center;
+
+  width: 34px;
+  height: 31px;
+
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+
+  color: #8993ab;
+
+  transition: 180ms ease;
+}
+
+.igr-layout-switch button:hover {
+  color: #e9e3ff;
+}
+
+.igr-layout-switch button[aria-pressed="true"] {
+  background: #a78bfa1c;
+  border-color: #a78bfa30;
+  color: #c7b4ff;
+}
+
+/* ========================================
+   SEARCH AND FILTERS
+======================================== */
+
+.igr-toolbar {
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.igr-search {
+  min-height: 44px;
+  background: #10131e;
+}
+
+.igr-search input {
+  height: 42px;
+}
+
+.igr-search button {
+  border: none;
+  background: transparent;
+
+  color: #9ca6bf;
+
+  font-size: 21px;
+  line-height: 1;
+}
+
+.igr-search button:hover {
+  color: white;
+}
+
+.workspace .igr-toolbar select {
+  width: auto;
+  min-width: 145px;
+  height: 44px;
+
+  padding: 0 13px;
+
+  background: #10131e;
+  border: 1px solid var(--igr-border);
+  border-radius: 10px;
+
+  color: #c7cde0;
+
+  font-size: 13px;
+
+  cursor: pointer;
+  color-scheme: dark;
+}
+
+.workspace .igr-toolbar select:hover {
+  border-color: #a78bfa55;
+}
+
+.igr-success {
+  margin-bottom: 18px;
+  padding: 13px 16px;
+
+  border: 1px solid #6ee7b72b;
+  border-radius: 11px;
+
+  background: #6ee7b709;
+  color: #8de2c1;
+
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* ========================================
+   REPOSITORY GRID
+======================================== */
+
+.igr-grid {
+  display: grid;
+
+  grid-template-columns:
+    repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+
+  gap: 17px;
+}
+
+.igr-card {
+  display: flex;
+  flex-direction: column;
+
+  position: relative;
+  min-width: 0;
+  min-height: 218px;
+
+  padding: 21px;
+
+  background:
+    linear-gradient(
+      145deg,
+      #151825,
+      #11141f
+    );
+
+  border: 1px solid var(--igr-border);
+  border-radius: 16px;
+
+  transition:
+    transform 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.igr-card:hover {
+  transform: translateY(-3px);
+
+  border-color: #a78bfa4d;
+
+  box-shadow: 0 14px 34px #00000026;
+}
+
+.igr-card.igr-current {
+  background:
+    radial-gradient(
+      ellipse at top left,
+      #8b5cf615,
+      transparent 70%
+    ),
+    #141624;
+
+  border-color: #a78bfa60;
+}
+
+.igr-card-top,
+.igr-card-tools,
+.igr-card-actions,
+.igr-quick-actions {
+  display: flex;
+  align-items: center;
+}
+
+.igr-card-top,
+.igr-card-actions {
+  justify-content: space-between;
+}
+
+.igr-card-tools {
+  gap: 10px;
+}
+
+/* Repository identity */
+
+.igr-avatar {
+  display: grid;
+  place-items: center;
+
+  flex-shrink: 0;
+
+  width: 44px;
+  height: 44px;
+
+  border: 1px solid;
+  border-radius: 13px;
+
+  font-family: var(--font-geist-mono, monospace);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+}
+
+.igr-current-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  padding: 5px 9px;
+
+  border: 1px solid #a78bfa30;
+  border-radius: 20px;
+
+  background: #a78bfa10;
+  color: #c9b6ff;
+
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.igr-current-label i {
+  width: 6px;
+  height: 6px;
+
+  border-radius: 50%;
+
+  background: #b49aff;
+  box-shadow: 0 0 8px #a78bfa80;
+}
+
+/* Repository name and metadata */
+
+.igr-card-body {
+  flex: 1;
+  min-width: 0;
+
+  margin: 21px 0;
+}
+
+.igr-card .igr-name {
+  display: block;
+
+  max-width: 100%;
+  padding: 0;
+
+  border: none;
+  background: transparent;
+
+  color: #f1efff;
+
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.45px;
+  line-height: 1.4;
+
+  text-align: left;
+  overflow-wrap: anywhere;
+
+  transition: color 180ms ease;
+}
+
+.igr-name:hover:not(:disabled) {
+  color: #c2acff;
+}
+
+.igr-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+
+  margin-top: 9px;
+
+  color: #99a4bd;
+  font-size: 12px;
+}
+
+.igr-language {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.igr-language i {
+  width: 8px;
+  height: 8px;
+
+  background: #d69055;
+  border-radius: 50%;
+}
+
+.igr-status {
+  text-transform: capitalize;
+}
+
+/* ========================================
+   CARD ACTIONS
+======================================== */
+
+.igr-card-actions {
+  gap: 12px;
+
+  padding-top: 15px;
+
+  border-top: 1px solid #ffffff0e;
+}
+
+.igr-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+
+  padding: 6px 0;
+
+  border: none;
+  background: transparent;
+
+  color: #bba5ff;
+
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.igr-open svg {
+  width: 16px;
+  height: 16px;
+
+  transition: transform 180ms ease;
+}
+
+.igr-open:hover:not(:disabled) svg {
+  transform: translateX(4px);
+}
+
+.igr-quick-actions {
+  gap: 5px;
+}
+
+.igr-quick-actions button,
+.igr-card .ig-trash {
+  display: grid;
+  place-items: center;
+
+  width: 34px;
+  height: 34px;
+
+  padding: 0;
+
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+
+  color: #8e99b2;
+
+  transition:
+    background 180ms ease,
+    color 180ms ease;
+}
+
+.igr-quick-actions button:hover:not(:disabled) {
+  background: #a78bfa15;
+  color: #c6b2ff;
+}
+
+.igr-card .ig-trash:hover:not(:disabled) {
+  background: #fb718515;
+  color: #ff91a2;
+  border-color: #fb718529;
+}
+
+/* ========================================
+   LIST VIEW
+======================================== */
+
+.igr-grid.igr-list {
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.igr-list .igr-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+
+  min-height: 0;
+  padding: 17px 21px;
+}
+
+.igr-list .igr-card:hover {
+  transform: none;
+}
+
+.igr-list .igr-card-top {
+  gap: 18px;
+}
+
+.igr-list .igr-card-body {
+  margin: 0;
+}
+
+.igr-list .igr-card-actions {
+  padding-top: 0;
+  border: none;
+}
+
+.igr-list .igr-name {
+  font-size: 15px;
+}
+
+/* ========================================
+   EMPTY STATE
+======================================== */
+
+.igr-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  padding: 65px 20px;
+
+  border: 1px dashed #ffffff20;
+  border-radius: 16px;
+
+  background: #ffffff02;
+
+  text-align: center;
+}
+
+.igr-empty-icon {
+  display: grid;
+  place-items: center;
+
+  width: 65px;
+  height: 65px;
+
+  margin-bottom: 20px;
+
+  border: 1px solid #a78bfa25;
+  border-radius: 19px;
+
+  background: #a78bfa10;
+  color: #bda6ff;
+}
+
+.igr-empty-icon svg {
+  width: 28px;
+  height: 28px;
+}
+
+.igr-empty h3 {
+  margin: 0 0 8px;
+
+  color: #edeaff;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.igr-empty p {
+  margin: 0;
+
+  color: var(--igr-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.igr-empty button {
+  margin-top: 22px;
+  padding: 11px 17px;
+
+  background: #a78bfa14;
+  border: 1px solid #a78bfa35;
+  border-radius: 10px;
+
+  color: #c8b5ff;
+  font-size: 13px;
+}
+
+.igr-result-count {
+  margin-top: 22px;
+
+  color: #8c96ae;
+  font-size: 12px;
+  text-align: right;
+}
+
+/* ========================================
+   LOADING SKELETONS
+======================================== */
+
+.igr-skeleton {
+  min-height: 218px;
+
+  border: 1px solid #ffffff0d;
+  border-radius: 16px;
+
+  background: linear-gradient(
+    100deg,
+    #121521 25%,
+    #1b1f30 50%,
+    #121521 75%
+  );
+
+  background-size: 200% 100%;
+
+  animation: igr-loading 1.5s linear infinite;
+}
+
+@keyframes igr-loading {
+  from {
+    background-position: 200% 0;
+  }
+
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* ========================================
+   DELETE CONFIRMATION
+======================================== */
+
+.igr-root dialog.ig-confirm {
+  background:
+    radial-gradient(
+      ellipse at top right,
+      #fb718510,
+      transparent 65%
+    ),
+    #151824;
+
+  border: 1px solid #ffffff20;
+  border-radius: 20px;
+
+  padding: 27px;
+
+  box-shadow: 0 30px 100px #0009;
+}
+
+.igr-root .ig-confirm::backdrop {
+  background: #050710c9;
+  backdrop-filter: blur(7px);
+}
+
+.igr-root .ig-confirm h2 {
+  margin-bottom: 7px;
+  letter-spacing: -0.6px;
+}
+
+.igr-root .ig-confirm button {
+  transition: background 180ms ease;
+}
+
+.igr-root .ig-confirm button:last-child {
+  background: #e34d68;
+  color: #fff;
+}
+
+.igr-root .ig-confirm button:last-child:hover:not(:disabled) {
+  background: #c93451;
+}
+
+/* ========================================
+   RESPONSIVE DESIGN
+======================================== */
+
+@media (max-width: 850px) {
+  .igr-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .igr-search {
+    flex-basis: 100%;
+  }
+
+  .workspace .igr-toolbar select {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .igr-list .igr-card {
+    grid-template-columns: 1fr;
+    gap: 13px;
+  }
+
+  .igr-list .igr-card-actions {
+    padding-top: 12px;
+    border-top: 1px solid #ffffff10;
+  }
+}
+
+@media (max-width: 650px) {
+  .igr-root {
+    gap: 28px;
+  }
+
+  .igr-import {
+    padding: 19px;
+  }
+
+  .igr-import-heading {
+    align-items: flex-start;
+  }
+
+  .igr-import-heading h2 {
+    font-size: 17px;
+  }
+
+  .igr-import-heading p {
+    font-size: 12px;
+  }
+
+  .igr-github-icon {
+    width: 42px;
+    height: 42px;
+  }
+
+  .igr-form {
+    flex-direction: column;
+  }
+
+  .igr-import-button {
+    width: 100%;
+  }
+
+  .igr-heading-title {
+    gap: 8px;
+  }
+
+  .igr-heading-title h2 {
+    font-size: 18px;
+  }
+
+  .igr-card {
+    padding: 18px;
+  }
+
+  .igr-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .igr-toolbar {
+    gap: 9px;
+  }
+
+  .workspace .igr-toolbar select {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+
+  .igr-import-note {
+    align-items: flex-start;
+    line-height: 1.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .igr-root *,
+  .igr-root *::before,
+  .igr-root *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

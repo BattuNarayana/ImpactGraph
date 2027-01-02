@@ -1,10 +1,11 @@
 import { Suspense } from "react";
 import { auth } from "@clerk/nextjs/server";
 import WorkspaceApp from "../workspace-app";
+import WorkspaceLoading from "./loading";
 
 export default function WorkspacePage() {
   return (
-    <Suspense fallback={<p role="status">Checking your session…</p>}>
+    <Suspense fallback={<WorkspaceLoading />}>
       <PrivateWorkspace />
     </Suspense>
   );
@@ -12,6 +13,12 @@ export default function WorkspacePage() {
 
 async function PrivateWorkspace() {
   const { userId, redirectToSignIn } = await auth();
-  if (!userId) return redirectToSignIn({ returnBackUrl: "/workspace" });
+
+  if (!userId) {
+    return redirectToSignIn({
+      returnBackUrl: "/workspace",
+    });
+  }
+
   return <WorkspaceApp key={userId} />;
 }
