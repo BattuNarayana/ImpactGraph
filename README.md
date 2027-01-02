@@ -1,462 +1,224 @@
+<p align="center">
+  <img src="frontend/impactgraph-ui/src/app/impactgraph.svg" width="330" alt="ImpactGraph">
+</p>
+
 # ImpactGraph
 
-### Understand dependencies. Trace changes. Assess impact.
+**One change. What else could break?**
 
-An explainable static analysis platform for dependency graph reconstruction, cross-service change impact analysis and risk-based regression test prioritization in Java microservice architectures.
+ImpactGraph traces changes across Java classes and Spring microservices. Compare two Git revisions, follow dependency paths to affected consumers, and see which regression tests deserve attention first. Inspect the source evidence behind each ranked recommendation.
 
-![Java](https://img.shields.io/badge/Java-21%2B-orange?logo=openjdk)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1-green?logo=springboot)
-![Next.js](https://img.shields.io/badge/Next.js-Frontend-black?logo=nextdotjs)
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-4169E1?logo=postgresql&logoColor=white)
-![Status](https://img.shields.io/badge/Status-Active%20Development-blue)
+[Run locally](#run-locally-on-windows) · [Try Petclinic](#spring-petclinic-walkthrough) · [Architecture](#system-architecture) · [Benchmark](#benchmark-v1) · [Documentation](#documentation)
 
----
+> **Project status** · Implementation complete through Phase IV-C, including the subsequent Clerk and UI integrations. Designed for local use. Public deployment is deferred.
 
-## Overview
+## A change worth investigating
 
-Modern microservice applications contain interconnected services, classes, API contracts and dependencies. A seemingly minor source-code change can have consequences across multiple components, making software maintenance and evolution increasingly complex.
+Suppose a payment service replaces `POST /api/charge` with `PUT /api/charge`. The caller still sends `POST`. A reviewer needs to know which client uses the old method, which components depend on that client, and what to test.
 
-ImpactGraph helps developers understand these relationships before introducing changes.
+```mermaid
+flowchart LR
+    C["Checkout"] -->|uses| P["PaymentClient"]
+    P -->|"POST /api/charge"| E["Payment endpoint"]
+    T["CheckoutTest"] -.->|references| C
+    style P fill:#392615,color:#ffdc96,stroke:#eeb258
+    style E fill:#292044,color:#e1d5ff,stroke:#ac8aff
+```
 
-By analyzing Java source code and immutable Git revisions, ImpactGraph reconstructs dependency graphs, identifies microservice communication boundaries, traces potential change propagation and generates explainable risk assessments.
+Read the solid arrows **toward the dependency**. To assess impact, follow them in reverse. In this example, the client is directly exposed and checkout is indirectly exposed. The dotted line gives a reason to review a test. Only running it can tell you whether it passes.
 
-Unlike conventional dependency visualization tools, ImpactGraph connects architectural relationships with source-level changes and revision-specific evidence.
+ImpactGraph distinguishes a reachable consumer from a verified static mismatch. For the latter, it needs evidence of the original call and the same unresolved request after the endpoint changes. A service route alone is insufficient.
 
-> What changed? What could be affected? Why could it be affected? What should developers investigate first?
+## What you can do
 
-## Core Features
+| Workspace view | Review task |
+| --- | --- |
+| Repositories | Import public GitHub Java source, reopen a project, or remove it from your workspace. |
+| Architecture overview | Inspect classes, discovered Spring services, REST endpoints and cross-service relationships. |
+| Dependency explorer | Search for a class, expand **Uses** or **Used by**, and inspect large graphs in full screen. |
+| Change impact | Select a class and inspect direct and indirect dependents with their paths. |
+| Change Intelligence | Compare Git revisions, inspect source locations and reopen saved comparisons. |
+| Risk review | Filter by priority or severity and inspect the evidence behind each component’s ranking. |
+| Test Prioritization | Review candidate JUnit tests, historical evidence, exclusions, missing links and omitted results. |
 
-| Feature | Description |
-|---|---|
-| Repository Intelligence | Import public GitHub repositories containing Java source code. |
-| Dependency Reconstruction | Automatically reconstruct directed class dependency graphs through static source analysis. |
-| Architecture Visualization | Explore architectural components, dependencies and service relationships interactively. |
-| Microservice Discovery | Identify Spring-based services, REST endpoints and communication boundaries. |
-| Cross-Service Traceability | Trace supported OpenFeign, RestTemplate, WebClient and Gateway relationships. |
-| Change Impact Analysis | Identify direct and indirect potential impacts with dependency paths. |
-| Git Revision Comparison | Compare immutable Git commits without modifying the repository working tree. |
-| Semantic Change Classification | Distinguish implementation, structural, signature and API contract changes. |
-| Risk Intelligence | Prioritize potentially impacted components using an explainable, deterministic scoring methodology. |
-| Test Prioritization | Discover and rank existing Java tests using static associations with changed components. Currently under validation. |
-| Historical Comparisons | Persist and revisit previously analyzed revision comparisons. |
-| Evidence-Based Explanations | Inspect source locations, change origins, relationship types and revision provenance. |
+ImpactGraph reads source and Git history without building or executing imported code. Deleting a project removes its stored graph and saved comparisons from ImpactGraph. The upstream repository and local source files remain intact.
 
-## How It Works
+## Run locally on Windows
+
+**Before you start**, have a JDK 21+, Node.js 22.18+ with npm, Git, Windows PowerShell, a Clerk development application and a running local PostgreSQL instance with the **existing ImpactGraph schema**.
+
+> The launcher validates the schema. It cannot initialize an empty database. The ownership migration below only extends an existing installation.
+
+### 1. Clone and install
+
+```powershell
+git clone https://github.com/BattuNarayana/ImpactGraph.git
+Set-Location ImpactGraph
+Push-Location frontend\impactgraph-ui
+npm.cmd ci
+Pop-Location
+```
+
+### 2. Configure Clerk
+
+Create `frontend/impactgraph-ui/.env.local` with the keys from the same Clerk application. Replace both placeholders locally. Keep the secret key out of Git, screenshots and browser code.
+
+```dotenv
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=<your-publishable-key>
+CLERK_SECRET_KEY=<your-secret-key>
+```
+
+The [verification launcher](verify-and-start.ps1) reads the publishable key to determine the expected Clerk issuer. It sets the frontend origin to `http://localhost:3000` and the backend URL to `http://localhost:8080`. Use the same hostname in your browser.
+
+### 3. Check PostgreSQL
+
+Defaults are `jdbc:postgresql://localhost:5432/impactgraph` and user `postgres`. Set `DB_URL` and `DB_USERNAME` in the current PowerShell session if your local setup differs. The launcher prompts privately when `DB_PASSWORD` is absent.
+
+<details>
+<summary>Upgrading a database created before Clerk integration</summary>
+
+Stop the app and back up the intended database. Review [001_project_ownership.sql](backend/database/migrations/001_project_ownership.sql) before applying it once. For the default database, run the following from the repository root.
+
+```powershell
+psql -h localhost -U postgres -d impactgraph -v ON_ERROR_STOP=1 -f .\backend\database\migrations\001_project_ownership.sql
+```
+
+The migration adds the ownership column and index, then lists unassigned projects. It does not assign owners. Verify each legacy project's owner before mapping it to a Clerk user ID. Unassigned projects stay outside user-specific lists.
+
+</details>
+
+### 4. Start the app
+
+From the repository root, with ports 3000 and 8080 free, run the following command.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\verify-and-start.ps1
+```
+
+Open [ImpactGraph](http://localhost:3000), sign in and enter the [workspace](http://localhost:3000/workspace). Keep the launcher terminal open. Press **Ctrl+C** there to stop the processes it launched. PostgreSQL stays running.
+
+| Symptom | What to check |
+| --- | --- |
+| Port already occupied | Check the [health endpoint](http://localhost:8080/api/health) and identify the listener before restarting. |
+| Database unavailable | Check `Get-Service *postgres*`, credentials, database name and schema. |
+| Direct project request returns 401 | The project API requires a session. Use the signed-in workspace. |
+| Older projects are missing | Check the signed-in Clerk account and ownership mapping before reimporting. |
+
+## Spring Petclinic walkthrough
+
+Use the [Spring Petclinic Microservices](https://github.com/spring-petclinic/spring-petclinic-microservices) repository to follow one change from a Java record to a candidate regression test.
+
+1. In **Repositories**, import `https://github.com/spring-petclinic/spring-petclinic-microservices`.
+2. In **Change Intelligence**, choose the revisions below and select **Compare revisions**. Both commits must be present in the imported history.
+3. Inspect `PUT /owners/*/pets/{petId}` in `customers-service`. The `PetRequest` record lost its `id` field. The update handler now takes the ID from the path.
+4. In **Risk review**, inspect the **MEDIUM** finding. The base revision links `PetResource.java:58` to `PetRequest.java:27`. Check the module name because another module defines its own `PetRequest`.
+5. In **Test Prioritization**, find `PetResourceTest#shouldCreatePetWithoutBodyId()`. The target revision's `@WebMvcTest` at line 34 links the test class to `PetResource`. That annotation alone cannot establish which handler the method exercises.
+
+| Revision | Commit |
+| --- | --- |
+| Base | `1d76b00d683e86b62867a6bf59530f8ab301244f` |
+| Target | `e8b747ab522721076cacb5cf688eb8a54ba8c5c9` |
+
+The [recorded run](docs/phase-iv-b.md) observed 17 base declarations, 20 target declarations and seven ranked tests. This example demonstrates traceability. Its ground truth is unknown, so it is excluded from the accuracy benchmark.
+
+## System architecture
 
 ```mermaid
 flowchart TD
-    A[GitHub Repository] --> B[Source and Git Revision Extraction]
-    B --> C[Static Source Analysis]
-    C --> D[Dependency Graph Reconstruction]
-    C --> E[Microservice and API Discovery]
-    D --> F[Change Intelligence]
-    E --> F
-    F --> G[Change Impact Analysis]
-    G --> H[Explainable Risk Intelligence]
-    H --> I[Regression Test Prioritization]
-    G --> J[Interactive Dashboard]
-    H --> J
-    I --> J
+    UI["Next.js workspace · React Flow"] <-->|Session| Clerk["Clerk"]
+    UI <-->|Project requests| Proxy["Next.js project API proxy"]
+    Proxy <-->|REST with bearer token| API["Spring Boot · Spring Security"]
+    API <-->|Owned projects, graphs and comparisons| DB[(PostgreSQL)]
+    API --> Git["Git import and revision selection"]
+    Git --> Parser["JavaParser · Classes and REST contracts"]
+    Parser --> Graph["Dependency and service graphs"]
+    Graph --> Compare["Change classification and impact paths"]
+    Compare --> Review["Risk and regression test ranking"]
+    Review --> API
 ```
 
-ImpactGraph performs static source inspection. Imported repositories are not compiled or executed.
+The public landing page includes an interactive sample graph. The workspace checks the Clerk session on the server. The Next.js proxy forwards permitted project operations and checks the origin of writes. Spring Security validates the session JWT, and project lookups use the authenticated user's Clerk ID.
 
-## System Architecture
+| Layer | Implementation |
+| --- | --- |
+| Interface | Next.js, React, TypeScript, Tailwind CSS, React Flow, Dagre |
+| Identity and API | Clerk, Spring Boot 4.1, Spring Security, REST |
+| Analysis | Java 21+, JavaParser, Git |
+| Persistence | PostgreSQL, Spring Data JPA, JDBC |
+| Verification | Maven Wrapper, JUnit, H2, Node.js test runner |
 
-```mermaid
-flowchart LR
-    U[Developer] --> F[Next.js Dashboard]
-    F <-->|REST API| B[Spring Boot Backend]
-    B --> R[Repository and Revision Management]
-    R --> G[Git Source]
-    B --> A[JavaParser Analysis Engine]
-    A --> D[Dependency and Service Graph]
-    D --> C[Change Intelligence]
-    C --> K[Risk Intelligence]
-    K --> T[Test Prioritization]
-    B <--> P[(PostgreSQL)]
-```
+## How priorities are assigned
 
-The architecture separates source extraction, static analysis, dependency reconstruction, change intelligence and presentation into distinct responsibilities.
+**Component risk.** Each evidence path receives one severity value and up to two exposure points. The strongest eligible path explains the component's ranking. Repeated paths do not accumulate points.
 
-## Technology Stack
-
-| Layer | Technologies |
-|---|---|
-| Frontend | Next.js, React, TypeScript |
-| Graph Visualization | React Flow, Dagre |
-| Backend | Java, Spring Boot |
-| Static Analysis | JavaParser |
-| Database | PostgreSQL |
-| Version Control Analysis | Git |
-| API Communication | REST APIs |
-| Build Tools | Maven Wrapper, npm |
-| Testing | JUnit, Spring Boot Test, H2, Node.js test runner |
-
-## Understanding Change Impact
-
-Consider an application with the following dependency relationships:
-
-```mermaid
-flowchart LR
-    O[Orders] --> P[Payments]
-    P --> L[Ledger]
-    C[Catalog]
-```
-
-An arrow from A to B indicates that A depends on B.
-
-If Ledger changes:
-
-- Payments is directly impacted.
-- Orders is indirectly impacted through Payments.
-- Catalog has no observed dependency path to Ledger.
-
-ImpactGraph traverses incoming dependency relationships to identify potential downstream consequences of a change.
-
-The absence of an observed dependency does not guarantee that a component is unaffected at runtime.
-
-## Cross-Service Change Intelligence
-
-Consider a microservice architecture where an Order Service communicates with a Payment Service through an HTTP API.
-
-```mermaid
-flowchart LR
-    G[API Gateway] --> O[Order Service]
-    O --> P[Payment Service]
-    P --> L[Ledger Component]
-    I[Inventory Service]
-```
-
-Suppose the Payment Service changes an endpoint from:
-
-```http
-POST /api/charge
-```
-
-to:
-
-```http
-PUT /api/charge
-```
-
-If an existing consumer still requests the withdrawn POST endpoint, ImpactGraph can identify a supported static contract mismatch.
-
-The analysis can expose:
-
-- The changed API contract.
-- The directly affected consumer.
-- Potential indirect impacts across dependent components.
-- Source-level evidence supporting the finding.
-- A prioritized recommendation for developer review.
-
-These findings represent static evidence of potential incompatibility, not guaranteed runtime failures.
-
-## Explainable Risk Intelligence
-
-ImpactGraph uses a deterministic, evidence-based review methodology rather than an opaque prediction model.
-
-### Severity Factors
-
-| Change Category | Points |
-|---|---:|
+| Severity | Points |
+| --- | ---: |
 | Verified static contract mismatch | 4 |
 | API or contract change | 2 |
 | Structural change | 1 |
 | Internal implementation change | 0 |
 
-### Exposure Factors
+A direct path adds **1** point. A handler or API endpoint on the path adds **1** more. Evidence quality also matters. **HIGH** requires a supported static mismatch. **MEDIUM** flags meaningful exposure, **REVIEW_REQUIRED** highlights uncertainty and **LOW** indicates lower relative priority. Scores express review order, not failure probabilities.
 
-| Exposure | Points |
-|---|---:|
-| Direct dependency path | +1 |
-| API endpoint involvement | +1 |
+**Regression tests.** The analyzer compares Java test declarations across revisions, then ranks supported methods present in the target. It prefers stronger component evidence, direct type references and shorter paths. A service-level Spring context link is weaker than a class reference. Removed tests remain available as historical context.
 
-Each eligible evidence path is assessed using severity, exposure and evidence quality.
+Check discovery omissions separately from output omissions. The first counts declarations the analyzer could not index. The second counts rows left out of the returned list. Search and filters operate on retained test rows.
 
-### Review Priorities
+## Benchmark v1
 
-| Priority | Interpretation |
-|---|---|
-| HIGH | Supported static contract mismatch requiring investigation. |
-| MEDIUM | Meaningful observed structural or contract exposure. |
-| REVIEW_REQUIRED | Incomplete evidence or uncertainty requiring manual inspection. |
-| LOW | Lower relative priority under the available static evidence. |
+The frozen [evaluation report](evaluation/report.md) compares the production analyzer at [6f56d9f](https://github.com/BattuNarayana/ImpactGraph/commit/6f56d9f9824ff285f72baf070228b7b491a5001f) with [predefined static expectations](evaluation/manifest.json) on a small controlled corpus.
 
-The ranking preserves source locations, change origins and revision provenance.
+| Measure | Recorded result |
+| --- | ---: |
+| Dependency precision | 16/16 · 100% |
+| Dependency recall | 16/17 · 94.12% |
+| Dependency F1 | 96.97% |
+| Expected static impacts identified | 13/14 |
+| Valid emitted evidence paths | 13/13 |
+| Literal contract mismatches detected | 2/4 |
+| Eligible test declarations discovered | 10/10 |
+| Relevant test recommendations recovered | 6/6 |
+| Agreement with author-defined risk ordering | 50/62 pairs |
 
-Repeated paths and multiple references do not artificially inflate the score.
+**What the baselines show.** Direct-only traversal found 9 of 14 impacts. Both ImpactGraph and unranked reachability found 13. The difference from direct-only traversal came from following indirect paths. ImpactGraph placed five relevant tests in the first five positions, compared with four under alphabetical ordering.
 
-These points are ordinal review heuristics, not calibrated failure probabilities.
+**Where the analyzer missed.** A `RestTemplate` receiver name prevented resolution of one expected dependency. A withdrawn gateway contract produced reachability evidence without a strict mismatch. Both misses remain in the published results.
 
-## Regression Test Prioritization
+The review preferences were authored by the project team. Reflection, runtime configuration, dynamic URLs and unsupported frameworks can hide relationships. Missing evidence cannot establish safety. These results measure static agreement on the fixtures and do not establish runtime coverage or failure prediction accuracy.
 
-**Development status: Implemented — corrective validation in progress.**
+## Verification
 
-The test prioritization module extends change intelligence by discovering existing Java test declarations and identifying static associations with changed or potentially impacted components.
-
-The intended workflow includes:
-
-- JUnit test discovery.
-- Revision-aware test identification.
-- Direct and indirect test associations.
-- Spring test-context associations.
-- Risk-informed regression test ranking.
-- Added and removed test identification.
-- Coverage-gap and uncertainty reporting.
-
-Recommendations are based on static source evidence. ImpactGraph does not execute imported tests or claim measured runtime test coverage.
-
-## Getting Started
-
-### Prerequisites
-
-- JDK 21 or later
-- Node.js 22.18 or later
-- Git
-- PostgreSQL
-- Windows PowerShell for the provided startup launcher
-- An existing ImpactGraph database schema
-
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/BattuNarayana/ImpactGraph.git
-cd ImpactGraph
-```
-
-### 2. Install Frontend Dependencies
+Run the following checks from the repository root. Stop the development frontend before the production build.
 
 ```powershell
-cd frontend/impactgraph-ui
-npm.cmd ci
-cd ../..
-```
-
-### 3. Configure PostgreSQL
-
-The default database configuration is:
-
-| Property | Default |
-|---|---|
-| Host | localhost |
-| Port | 5432 |
-| Database | impactgraph |
-| Username | postgres |
-
-Optional environment overrides:
-
-```powershell
-$env:DB_USERNAME = "postgres"
-$env:DB_URL = "jdbc:postgresql://localhost:5432/impactgraph"
-```
-
-The launcher securely prompts for the database password when required.
-
-Never commit database passwords or credentials to source control.
-
-The existing launcher validates the database schema but does not bootstrap an empty database.
-
-### 4. Start ImpactGraph
-
-From the repository root:
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\start-impactgraph.ps1
-```
-
-The launcher:
-
-- Checks required ports and PostgreSQL connectivity.
-- Packages the backend using the Maven Wrapper.
-- Validates the existing database schema.
-- Verifies backend health and project availability.
-- Starts the Next.js frontend.
-
-The first startup may take several minutes.
-
-### 5. Open the Application
-
-| Service | URL |
-|---|---|
-| Frontend | http://localhost:3000 |
-| Backend | http://localhost:8080 |
-| Health Endpoint | http://localhost:8080/api/health |
-
-Keep the launcher terminal open while using the application.
-
-Press `Ctrl+C` to stop the processes started by the launcher. PostgreSQL remains running.
-
-### Additional Launcher Options
-
-Check startup readiness and stop the launched processes:
-
-```powershell
-.\start-impactgraph.ps1 -CheckStartup
-```
-
-Reuse an existing development frontend:
-
-```powershell
-.\start-impactgraph.ps1 -ReuseFrontend
-```
-
-Use the existing instance or stop its original process if port 8080 is occupied. Never terminate an unidentified listener.
-
-## Application Workflow
-
-1. Import a public Java GitHub repository or select a saved project.
-2. Explore the reconstructed architecture.
-3. Inspect dependencies and dependent components.
-4. Perform class-level change impact analysis.
-5. Select base and target Git revisions.
-6. Review semantic changes and affected components.
-7. Inspect risk priorities and supporting evidence.
-8. Review test recommendations when the test prioritization module is available.
-
-## Repeatable Demo
-
-The bundled `examples/shop` repository contains a controlled dependency structure:
-
-`Orders → Payments → Ledger`
-
-Catalog remains unrelated.
-
-With ImpactGraph running, execute the following from another PowerShell terminal at the repository root:
-
-```powershell
-$base = 'http://localhost:8080/api/projects'
-
-$body = @{
-    projectName = 'Shop Demo'
-    language = 'Java'
-    projectPath = (Resolve-Path 'examples/shop').Path
-} | ConvertTo-Json
-
-$project = Invoke-RestMethod `
-    -Method Post `
-    -Uri $base `
-    -ContentType 'application/json' `
-    -Body $body
-
-Invoke-RestMethod `
-    -Method Post `
-    -Uri "$base/$($project.id)/graph"
-```
-
-Reload the dashboard and select **Shop Demo**.
-
-Expected results:
-
-| Selected Component | Direct Impact | Indirect Impact |
-|---|---|---|
-| Ledger | Payments | Orders |
-| Payments | Orders | None |
-| Catalog | None | None |
-
-The demo provides a controlled example for verifying dependency direction and impact propagation.
-
-## Repository Structure
-
-```text
-ImpactGraph/
-├── backend/
-│   ├── src/
-│   │   ├── main/
-│   │   └── test/
-│   ├── pom.xml
-│   └── mvnw.cmd
-├── frontend/
-│   └── impactgraph-ui/
-├── examples/
-│   └── shop/
-├── docs/
-├── start-impactgraph.ps1
-└── README.md
-```
-
-## Testing and Validation
-
-### Backend
-
-From the backend directory:
-
-```powershell
+Push-Location backend
 .\mvnw.cmd test
+Pop-Location
+
+Push-Location frontend\impactgraph-ui
+npm.cmd test
+npm.cmd run lint
+npx.cmd tsc --noEmit --incremental false
+npm.cmd run build
+Pop-Location
+
+node --test evaluation/score.test.cjs
+git diff --check
 ```
 
-Backend integration tests exercise HTTP endpoints, graph construction, impact propagation, evidence validation and persistence using isolated test data.
+Previously recorded checks include 32 backend tests after authentication integration, 11 frontend tests after the UI redesign and six evaluation regressions at benchmark acceptance. These were separate validation runs. The scoring tests alone do not rerun the analyzer.
 
-### Frontend
-
-From `frontend/impactgraph-ui`:
-
-```bash
-npm test
-npm run lint
-npx tsc --noEmit --incremental false
-npm run build
-```
-
-### Validation Strategy
-
-ImpactGraph is evaluated using:
-
-- Controlled Java dependency graphs.
-- Synthetic microservice revision histories.
-- Public Java and Spring repositories.
-- Static API contract modifications and removals.
-- Cyclic and shared dependencies.
-- Ambiguous and unresolved references.
-- Historical comparison compatibility.
-- Isolated PostgreSQL persistence and restart verification.
-- Responsive browser testing.
-
-The merged Phase IV-A checkpoint passed 19 backend and 9 frontend automated tests, alongside production build and isolated persistence validation.
-
-## Development Roadmap
-
-| Phase | Capability | Status |
-|---|---|---|
-| Phase I | Dependency Graph Reconstruction | Completed |
-| Phase II | Microservice Discovery and Communication Analysis | Completed |
-| Phase II-B | Cross-Service Traceability | Completed |
-| Phase III | Git-Based Change Intelligence | Completed |
-| Phase III-A | Integration and Interface Stabilization | Completed |
-| Phase IV-A | Explainable Risk Intelligence | Completed |
-| Phase IV-B | Regression Test Prioritization | Under Validation |
-| Phase IV-C | Methodology Evaluation and Calibration | Planned |
-| Phase V | Research Benchmarking | Planned |
+For the full experiment, follow the [benchmark reproduction guide](docs/phase-iv-c.md) at the documented checkpoint. Keep evaluation databases isolated from normal project data. The [machine-readable results](evaluation/results.json) preserve the original measurements.
 
 ## Documentation
 
-- [Project Audit and Backlog](docs/project-audit.md)
-- [Cross-Service Traceability](docs/phase-iib.md)
-- [Change Intelligence](docs/phase-iii.md)
-- [Explainable Risk Intelligence](docs/phase-iv-a.md)
+- [Cross-service tracing](docs/phase-iib.md) · [Git revision comparison](docs/phase-iii.md)
+- [Risk scoring and evidence validation](docs/phase-iv-a.md) · [Regression test ranking](docs/phase-iv-b.md)
+- [Evaluation methodology and limitations](docs/phase-iv-c.md) · [Historical project audit](docs/project-audit.md)
 
-## Scope and Limitations
+## Academic project
 
-ImpactGraph is a static analysis and developer decision-support platform.
+**Dependency Graph Reconstruction and Change Impact Analysis for Microservice-Based Software Evolution**
 
-Its current scope focuses on Java and supported Spring-based microservice patterns.
+ACE Engineering College, Hyderabad · B.Tech, Computer Science and Engineering (AI & ML)
 
-The analysis does not guarantee complete resolution of:
-
-- Reflection and dynamically dispatched behavior.
-- Runtime configuration and service discovery.
-- Dynamically constructed HTTP requests.
-- Unsupported frameworks and programming languages.
-- All possible dependency and execution paths.
-- Actual runtime test coverage.
-
-Risk priorities are explainable heuristics rather than statistically calibrated predictions.
-
-Missing or incomplete evidence must not be interpreted as proof of software safety.
-
-The local demonstration backend is not intended for unrestricted public exposure.
-
----
-
-**ImpactGraph — Making software evolution more understandable, traceable and explainable.**
