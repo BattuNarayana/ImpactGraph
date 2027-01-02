@@ -1,8 +1,10 @@
+"use client";
 
-import ImpactHomeLink from "next/link";
+import { ImpactLogo } from "./impact-logo";
+import Link from "next/link";
 import { UserButton } from "@clerk/nextjs";
-import type { ReactNode } from "react";
-
+import { useRef, type ReactNode } from "react";
+import "./workspace-shell.css";
 const icons = {
   dashboard:
     "M3 3h7v9H3z M14 3h7v5h-7z M14 12h7v9h-7z M3 16h7v5H3z",
@@ -94,13 +96,12 @@ export type View = keyof typeof views;
 
 const navigationGroups = [
   {
-    label: "General",
-    items: ["dashboard", "about", "guide"],
+    label: "Workspace",
+    items: ["dashboard", "repositories"],
   },
   {
-    label: "Workspace",
+    label: "Analysis",
     items: [
-      "repositories",
       "overview",
       "explorer",
       "impact",
@@ -109,7 +110,7 @@ const navigationGroups = [
   },
   {
     label: "Resources",
-    items: ["docs"],
+    items: ["guide", "docs", "about"],
   },
 ] as const;
 
@@ -122,6 +123,8 @@ type WorkspaceProps = {
   children: ReactNode;
 };
 
+
+
 export function Workspace({
   view,
   navigate,
@@ -130,76 +133,99 @@ export function Workspace({
   project,
   children,
 }: WorkspaceProps) {
+  const drawer = useRef<HTMLDialogElement>(null);
+
   function openView(nextView: View) {
+    drawer.current?.close();
     navigate(nextView);
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, behavior: "instant" });
   }
 
-  return (
-    <div
-      className={`workspace ${collapsed ? "compact" : ""}`}
-    >
-      <aside className="rail">
-        <div className="rail-header">
-          <button
-  type="button"
-  className="brand"
-  title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-  aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-  aria-expanded={!collapsed}
-  onClick={toggle}
->
-            <span className="mark">
-              <Icon name="brand" />
-            </span>
+  const isGeneral = ["dashboard", "about", "guide"].includes(view);
+  const isResource = view === "docs";
 
-            <div className="brand-copy">
-              <strong>ImpactGraph</strong>
-              <small>Software Intelligence</small>
-            </div>
-          </button>
+  const parentView: View = isGeneral
+    ? "dashboard"
+    : isResource
+      ? "docs"
+      : view === "repositories" || project === "Workspace"
+        ? "repositories"
+        : "overview";
+
+  function sidebarContent(mobile = false) {
+    return (
+      <>
+        <div className="igs-brand-row">
+          <Link
+  href="/"
+  className="igs-brand"
+  aria-label="ImpactGraph home"
+  title="ImpactGraph home"
+>
+  <ImpactLogo
+    size={collapsed && !mobile ? 38 : 34}
+    variant={collapsed && !mobile ? "mark" : "compact"}
+    motion="static"
+    decorative
+  />
+</Link>
+
+          {mobile && (
+            <button
+              type="button"
+              className="igs-icon-button"
+              aria-label="Close navigation"
+              onClick={() => drawer.current?.close()}
+            >
+              <svg
+                width="19"
+                height="19"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          )}
         </div>
 
-        <div className="rail-separator" />
-
-        <nav
-          className="rail-navigation"
-          aria-label="Workspace navigation"
-        >
+        <nav className="igs-navigation" aria-label="Main navigation">
           {navigationGroups.map((group) => (
             <section
               key={group.label}
-              className="nav-group"
+              className="igs-group"
               aria-label={group.label}
             >
               <h2>{group.label}</h2>
 
-              <div className="nav-items">
+              <div className="igs-items">
                 {group.items.map((key) => (
                   <button
                     key={key}
                     type="button"
-                    className={`nav-item ${
-                      view === key ? "active" : ""
+                    className={`igs-item ${
+                      view === key ? "igs-active" : ""
                     }`}
                     aria-label={views[key]}
+                    aria-current={view === key ? "page" : undefined}
                     title={views[key]}
-                    aria-current={
-                      view === key ? "page" : undefined
-                    }
                     onClick={() => openView(key)}
                   >
-                    <span className="nav-icon">
+                    <span className="igs-item-icon">
                       <Icon name={key} />
                     </span>
 
-                    <span className="nav-label">
+                    <span className="igs-item-text">
                       {views[key]}
                     </span>
 
                     {view === key && (
-                      <i
-                        className="nav-active-indicator"
+                      <span
+                        className="igs-active-dot"
                         aria-hidden="true"
                       />
                     )}
@@ -210,73 +236,161 @@ export function Workspace({
           ))}
         </nav>
 
-        <div className="rail-footer">
-          <div className="rail-separator" />
+        <div className="igs-sidebar-footer">
+          <Link
+            href="/"
+            className="igs-item"
+            title="Back to home"
+            aria-label="Back to home"
+          >
+            <span className="igs-item-icon">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M3 11L12 3L21 11V21H15V14H9V21H3Z" />
+              </svg>
+            </span>
 
-
+            <span className="igs-item-text">
+              Back to home
+            </span>
+          </Link>
         </div>
+      </>
+    );
+  }
+
+  return (
+    <div
+      className={`workspace igs-shell ${
+        collapsed ? "compact igs-collapsed" : ""
+      }`}
+    >
+      <aside className="igs-sidebar">
+        {sidebarContent()}
       </aside>
 
-      <main className="work">
-        <header className="crumb workspace-header">
-          <nav className="breadcrumb" aria-label="Breadcrumb navigation">
-  <ImpactHomeLink href="/" data-ig-home="" aria-label="Back to ImpactGraph home" title="Back to home"
-    style={{display:"inline-flex",alignItems:"center",gap:5,flexShrink:0,padding:"6px 9px",border:"1px solid #b7a3ff55",borderRadius:8,color:"#cbbaff",fontSize:13,textDecoration:"none"}}>
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 11 12 3l9 8v10h-6v-7H9v7H3Z"/></svg>
-    <span className="hidden sm:inline">Home</span>
-  </ImpactHomeLink>
-  <button
-    type="button"
-    className="breadcrumb-link breadcrumb-icon"
-    title="Back to repositories"
-    aria-label="Back to repositories"
-    onClick={() => openView("repositories")}
-  >
-    <Icon name="repositories" />
-  </button>
+      <dialog
+        ref={drawer}
+        className="igs-drawer"
+        aria-label="Workspace navigation"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) {
+            drawer.current?.close();
+          }
+        }}
+      >
+        <div className="igs-drawer-content">
+          {sidebarContent(true)}
+        </div>
+      </dialog>
 
-  <button
-    type="button"
-    className="breadcrumb-link breadcrumb-project"
-    title={`Open ${project}`}
-    onClick={() =>
-      openView(
-        project === "General"
-          ? "dashboard"
-          : project === "Resources"
-          ? "docs"
-          : project === "Workspace"
-          ? "repositories"
-          : "overview"
-      )
-    }
-  >
-    {project}
-  </button>
+      <main className="work igs-main">
+        <header className="igs-header">
+          <div className="igs-header-left">
+            <button
+              type="button"
+              className="igs-icon-button igs-desktop-toggle"
+              aria-label={
+                collapsed ? "Expand sidebar" : "Collapse sidebar"
+              }
+              title={
+                collapsed ? "Expand sidebar" : "Collapse sidebar"
+              }
+              aria-expanded={!collapsed}
+              onClick={toggle}
+            >
+              <Icon name={collapsed ? "expand" : "collapse"} />
+            </button>
 
-  <span
-    className="breadcrumb-divider"
-    aria-hidden="true"
-  >
-    <Icon name="chevron" />
-  </span>
+            <button
+              type="button"
+              className="igs-icon-button igs-mobile-toggle"
+              aria-label="Open navigation"
+              onClick={() => drawer.current?.showModal()}
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <path d="M4 6H20M4 12H20M4 18H20" />
+              </svg>
+            </button>
 
-  <strong
-    className="breadcrumb-current"
-    aria-current="page"
-  >
-    {views[view]}
-  </strong>
-</nav>
+            <span className="igs-divider" />
 
-          <div className="workspace-header-end">
-            <span className="workspace-context-label">
-              <Icon name="source" />
-              <span>Developer Workspace</span>
-            </span>
+            <nav className="igs-breadcrumb" aria-label="Breadcrumb">
+              <button
+                type="button"
+                className="igs-project"
+                onClick={() => openView(parentView)}
+                title={project}
+              >
+                <Icon
+                  name={
+                    isGeneral
+                      ? "dashboard"
+                      : isResource
+                        ? "docs"
+                        : "repositories"
+                  }
+                />
+
+                <span>{project}</span>
+              </button>
+
+              <span className="igs-chevron">
+                <Icon name="chevron" />
+              </span>
+
+              <strong aria-current="page">
+                {views[view]}
+              </strong>
+            </nav>
           </div>
-          <div style={{ display: "flex", flexShrink: 0, marginInlineStart: 10 }}>
-            <UserButton />
+
+          <div className="igs-header-right">
+            <Link
+              href="/"
+              className="igs-home-link"
+              aria-label="Return to ImpactGraph home"
+              title="Return to home"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M3 11L12 3L21 11V21H15V14H9V21H3Z" />
+              </svg>
+
+              <span>Home</span>
+            </Link>
+
+            <span className="igs-divider" />
+
+            <div className="igs-profile">
+              <UserButton />
+            </div>
           </div>
         </header>
 

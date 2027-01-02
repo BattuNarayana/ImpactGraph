@@ -1,0 +1,157 @@
+/* The isolated body keeps this fixed layer above the base color and below all UI. */
+.ig-network {
+  --ig-network-strength: 0.48;
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  color: #a58bff66;
+  background:
+    radial-gradient(ellipse 55% 62% at 79% 24%, #814bef20, transparent),
+    radial-gradient(ellipse 45% 48% at 13% 76%, #5346ca12, transparent);
+}
+
+.ig-network::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, #b89aff24 1px, transparent 1.2px) center /
+    26px 26px;
+  mask-image: linear-gradient(90deg, #000, #0004 46% 54%, #000);
+}
+
+.ig-network > svg {
+  position: absolute;
+  top: 0;
+  width: min(34vw, 640px);
+  height: 100%;
+  opacity: var(--ig-network-strength);
+  mask-image: linear-gradient(90deg, #000 8%, #0009 56%, transparent 100%);
+}
+
+.ig-network-left {
+  left: 0;
+}
+.ig-network-right {
+  right: 0;
+  transform: scale(-1, -1);
+}
+.ig-network path {
+  vector-effect: non-scaling-stroke;
+}
+.ig-network-halo {
+  fill: #a88cff;
+  opacity: 0.14;
+}
+.ig-network-signal {
+  stroke: #d7caff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 1.4 105;
+  opacity: 0;
+}
+
+@keyframes ig-network-trace {
+  from {
+    stroke-dashoffset: 2;
+  }
+  to {
+    stroke-dashoffset: -104.4;
+  }
+}
+@keyframes ig-network-beat {
+  50% {
+    opacity: 0.36;
+  }
+}
+
+/* Keep the Clerk card opaque. Only clear the surrounding account page. */
+body > main:has(:is(.cl-signIn-root, .cl-signUp-root, .cl-signIn, .cl-signUp)) {
+  background: transparent !important;
+}
+
+body:has(.igs-shell) > .ig-network {
+  --ig-network-strength: 0.28;
+  opacity: 0.77;
+}
+body:has(
+    .igs-shell
+      :is(
+        .explore-grid,
+        .architecture-canvas,
+        .impact-results,
+        .ci-graph,
+        .risk-review,
+        .ci-coverage
+      )
+  )
+  > .ig-network,
+body:has(
+    .igs-shell
+      .igs-active:is(
+        [aria-label="Architecture overview"],
+        [aria-label="Dependency explorer"],
+        [aria-label="Change impact"],
+        [aria-label="Change Intelligence"]
+      )
+  )
+  > .ig-network {
+  --ig-network-strength: 0.17;
+  opacity: 0.6;
+}
+
+/* Full-screen surfaces already have a background. */
+body:has(
+    .ig-loading,
+    .ig-map.ig-wide,
+    .ig-brand-intro[data-playing],
+    .ig-brand-intro[data-waiting]
+  )
+  > .ig-network {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ig-network-signal {
+    opacity: 0.92;
+    animation: ig-network-trace 9s linear infinite;
+  }
+  .ig-network-halo {
+    animation: ig-network-beat 4.5s ease-in-out infinite;
+  }
+  body:has(
+      .igs-shell
+        .igs-active:is(
+          [aria-label="Architecture overview"],
+          [aria-label="Dependency explorer"],
+          [aria-label="Change impact"],
+          [aria-label="Change Intelligence"]
+        )
+    )
+    > .ig-network
+    :is(.ig-network-signal, .ig-network-halo) {
+    animation: none;
+    opacity: 0;
+  }
+}
+@media (max-width: 720px) {
+  .ig-network > svg {
+    width: 46vw;
+    opacity: calc(var(--ig-network-strength) * 0.6);
+    height: min(72vh, 520px);
+  }
+  .ig-network-right {
+    top: auto;
+    bottom: 0;
+  }
+  .ig-network::before {
+    background-size: 22px 22px;
+  }
+}
+@media print, (forced-colors: active) {
+  .ig-network {
+    display: none;
+  }
+}

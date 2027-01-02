@@ -1,19 +1,13 @@
-
+"use client";
 import { useState } from "react";
-import { Icon, Metric, type View } from "./workspace";
+import { Icon, type View } from "./workspace";
 import {
   buildDependencyIndex,
   traceDependents,
 } from "@/lib/dependency-explorer";
 import "./welcome.css";
 
-const components = [
-  "Checkout",
-  "Orders",
-  "Returns",
-  "Payments",
-  "Ledger",
-];
+const components = ["Checkout", "Orders", "Returns", "Payments", "Ledger"];
 
 const links = [
   [0, 1],
@@ -28,161 +22,8 @@ const sample = buildDependencyIndex(
     id: a + "-" + b,
     source: components[a],
     target: components[b],
-  }))
+  })),
 );
-
-const points = [
-  [62, 76],
-  [204, 76],
-  [204, 230],
-  [349, 153],
-  [495, 153],
-];
-
-function Demo() {
-  const [target, select] = useState("Ledger");
-  const { hops } = traceDependents(sample, target);
-
-  return (
-    <figure className="demo">
-      <figcaption>
-        <span className="demo-indicator" />
-        Interactive demo · Sample checkout system
-      </figcaption>
-
-      <div className="diagram">
-        <svg viewBox="0 0 560 300" aria-hidden="true">
-          {links.map(([a, b]) => {
-            const [x, y] = points[b];
-            const [u, v] = points[a];
-
-            return (
-              <path
-                key={`${a}-${b}`}
-                className={
-                  hops.has(components[b]) ? "flowing" : ""
-                }
-                d={`M${x} ${y} C${x - 84} ${y} ${u + 84} ${v} ${u} ${v}`}
-              />
-            );
-          })}
-        </svg>
-
-        {components.map((name, i) => {
-          const distance = hops.get(name);
-
-          return (
-            <button
-              type="button"
-              key={name}
-              onClick={() => select(name)}
-              aria-pressed={name === target}
-              className={distance ? "reached" : ""}
-              style={{
-                left: points[i][0] / 5.6 + "%",
-                top: points[i][1] / 3 + "%",
-              }}
-            >
-              {name}
-
-              <small>
-                {distance === 0
-                  ? "Change"
-                  : distance === 1
-                  ? "Direct"
-                  : distance
-                  ? "Indirect"
-                  : "Outside path"}
-              </small>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="demo-legend">
-        <span>
-          <i className="legend-change" />
-          Changed
-        </span>
-
-        <span>
-          <i className="legend-reached" />
-          Potential impact
-        </span>
-
-        <span>
-          <i className="legend-outside" />
-          Outside path
-        </span>
-      </div>
-
-      <p aria-live="polite">
-        Changing <strong>{target}</strong> may affect{" "}
-        <strong>{hops.size - 1}</strong> other{" "}
-        {hops.size === 2 ? "class" : "classes"}.
-        Select a class to trace its impact.
-      </p>
-    </figure>
-  );
-}
-
-const stages = [
-  [
-    "Import",
-    "Connect a public GitHub repository containing Java source.",
-  ],
-  [
-    "Analyze",
-    "Static analysis reads Java declarations and detects references between classes.",
-  ],
-  [
-    "Reconstruct",
-    "Each class becomes a node. An arrow from Orders to Payments means Orders uses Payments.",
-  ],
-  [
-    "Explore",
-    "Expand Uses to follow dependencies or Used by to find the classes that rely on this one.",
-  ],
-  [
-    "Anticipate",
-    "Select Ledger in the sample. Payments depends on it directly. Orders depends on it through Payments.",
-  ],
-  [
-    "Understand",
-    "Review direct dependents first, then follow longer paths to decide which callers need tests.",
-  ],
-];
-
-const features = [
-  {
-    key: "overview",
-    name: "Architecture overview",
-    category: "SYSTEM STRUCTURE",
-    description:
-      "Understand the reconstructed architecture and discover frequently used components.",
-  },
-  {
-    key: "explorer",
-    name: "Dependency explorer",
-    category: "GRAPH EXPLORATION",
-    description:
-      "Navigate component relationships and explore dependencies one branch at a time.",
-  },
-  {
-    key: "impact",
-    name: "Change impact",
-    category: "IMPACT ANALYSIS",
-    description:
-      "Trace direct and indirect dependents before modifying a component.",
-  },
-  {
-    key: "changes",
-    name: "Change Intelligence",
-    category: "SOFTWARE EVOLUTION",
-    description:
-      "Compare Git revisions, inspect semantic changes and trace their potential impact.",
-  },
-] as const;
 
 export type Analysis = {
   project: string;
@@ -210,689 +51,584 @@ type Props = {
   open: (id: number, view: View) => void;
 };
 
-export function Welcome({
-  view,
-  navigate,
-  projects,
-  current,
-  summary,
-  ready,
-  busy,
-  history,
-  open,
-}: Props) {
-  const [stage, choose] = useState(0);
+const repo = "https://github.com/BattuNarayana/ImpactGraph";
+const steps = [
+  [
+    "Import a repository",
+    "repositories",
+    "Paste a public GitHub URL containing Java source. ImpactGraph reads the source without building or running the imported project.",
+  ],
+  [
+    "Map the architecture",
+    "overview",
+    "Review class counts and packages. Select a package to narrow the class directory, or discover services to inspect Spring communication links.",
+  ],
+  [
+    "Follow dependencies",
+    "explorer",
+    "In Dependency Explorer, expand Used by to find callers. Expand Uses to see the classes a caller depends on.",
+  ],
+  [
+    "Trace the impact",
+    "impact",
+    "Choose a target in Change Impact. Direct dependents are one hop away. Expand an affected class to inspect the path that connects it to the target.",
+  ],
+  [
+    "Compare revisions",
+    "changes",
+    "Choose a base and target commit. Check the changed files and semantic changes, then inspect each affected component in the revision where its path was observed.",
+  ],
+  [
+    "Plan regression tests",
+    "changes",
+    "Review the winning risk evidence, then open Test Prioritization. Check the test declaration and its link to the change before deciding what to run.",
+  ],
+] as const;
+const docs = [
+  [
+    "Repositories",
+    "Import and rescan",
+    "In Repositories, paste a public GitHub URL and select Import repository. Rescan project rebuilds the graph from stored source. A rescan does not guarantee that remote commits have been fetched.",
+    "repositories",
+  ],
+  [
+    "Repositories",
+    "Remove a saved repository",
+    "Use the trash icon and confirm the project name. Deletion removes its graph and saved comparisons from ImpactGraph. The GitHub repository and local files stay intact.",
+    "repositories",
+  ],
+  [
+    "Architecture",
+    "Find a shared class",
+    "Sort the class directory by Most used by others. Used by counts distinct direct dependents. Select a class to explore its neighbors.",
+    "overview",
+  ],
+  [
+    "Architecture",
+    "Read dependency arrows",
+    "Orders → Payments means Orders uses Payments. Follow arrows backward to find callers a change could affect. In a revision impact path, arrows instead follow potential impact from the origin.",
+    "explorer",
+  ],
+  [
+    "Architecture",
+    "Navigate a large graph",
+    "Expand Uses or Used by. The ellipsis loads additional neighbors. Fit all shows the whole visible graph. Center class restores a readable zoom. Reset map opens a connected class when one exists.",
+    "explorer",
+  ],
+  [
+    "Architecture",
+    "Why do I see only one class?",
+    "The selected class may have no recorded links. Try Reset map or choose a class with dependents. Discover services checks for separate service relationships.",
+    "explorer",
+  ],
+  [
+    "Impact",
+    "Understand direct and indirect results",
+    "Direct means one dependency hop. Indirect means two or more. Expand a row to follow the path toward the selected target. A missing path means the saved graph cannot explain that result.",
+    "impact",
+  ],
+  [
+    "Impact",
+    "What does zero impact mean?",
+    "No dependents were identified in the available graph. Reflection, dynamic calls and unresolved configuration can hide relationships. Check relevant callers and tests before merging.",
+    "impact",
+  ],
+  [
+    "Revisions",
+    "Compare commits or reopen a report",
+    "Choose the base and target branches, then their commits. Search covers loaded history. Load older commits if needed. Saved comparisons can be searched by SHA or date.",
+    "changes",
+  ],
+  [
+    "Revisions",
+    "Interpret risk points",
+    "Risk review explains severity and exposure for the winning path. Review priority helps order your investigation. A LOW result cannot establish safety. Inspect Coverage for unresolved references.",
+    "changes",
+  ],
+  [
+    "Revisions",
+    "Check test recommendations",
+    "Filter Test Prioritization by association, component priority or lifecycle. Inspect Why this test and the source references. No tests are executed. Discovery omissions and output omissions are separate limits.",
+    "changes",
+  ],
+  [
+    "Revisions",
+    "Diagnose missing evidence",
+    "Check Coverage for unresolved links and warnings. Verify that both Git revisions remain available locally. Missing historical source may prevent rebuilding test evidence.",
+    "changes",
+  ],
+  [
+    "Repositories",
+    "Restore a lost connection",
+    "Confirm the backend and PostgreSQL are running. Use Retry connection, then check the saved list before repeating an interrupted import.",
+    "repositories",
+  ],
+] as const;
 
-  const start = (
-    <div className="actions">
-      <button
-        type="button"
-        className="primary"
-        onClick={() => navigate("repositories")}
-      >
-        Analyze a repository
-        <Icon name="arrow" />
-      </button>
+// The dependency index points from caller to dependency. Its reverse
+// lets the same traversal show what the selected class uses.
+const reverse = buildDependencyIndex(
+  components,
+  links.map(([a, b]) => ({
+    id: a + "-" + b,
+    source: components[b],
+    target: components[a],
+  })),
+);
+const positions = [
+  [26, 87.5],
+  [26, 62.5],
+  [74, 62.5],
+  [50, 37.5],
+  [50, 12.5],
+];
+const examples = [
+  "Ledger",
+  "Payments",
+  "Payments",
+  "Ledger",
+  "Orders",
+  "Payments",
+];
+const tips = [
+  "The sample uses five classes. Select any one to simulate a change.",
+  "Payments sits between the ledger and two callers. Compare the two directions.",
+  "Orders and Returns call Payments. Checkout reaches it through Orders.",
+  "Ledger reaches Checkout in three hops through Payments and Orders. Select Checkout to try a zero-impact change.",
+  "Imagine a change to Orders between two commits. Checkout is its direct caller.",
+  "A checkout test is worth inspecting because Checkout reaches Payments through Orders.",
+];
 
-      {view !== "guide" && (
+function Demo({ stage = 0 }: { stage?: number }) {
+  const [target, select] = useState(examples[stage]);
+  const [uses, setUses] = useState(false);
+  const { hops, towardTarget } = traceDependents(
+    uses ? reverse : sample,
+    target,
+  );
+  const reached = components
+    .filter((c) => c !== target && hops.has(c))
+    .sort((a, b) => hops.get(b)! - hops.get(a)!);
+  const chain: string[] = [];
+  for (let id: string | undefined = reached[0]; id; id = towardTarget.get(id))
+    chain.unshift(id);
+  const direct = reached.filter((c) => hops.get(c) === 1).length;
+  const relation = uses ? "dependencies" : "potentially affected";
+  return (
+    <section className="wg-demo" aria-label="Interactive checkout example">
+      <div className="wg-demo-head">
+        <div className="wg-eyebrow">Sample · Checkout</div>
         <button
           type="button"
-          className="secondary"
-          onClick={() => navigate("guide")}
+          onClick={() => {
+            select(examples[stage]);
+            setUses(false);
+          }}
         >
-          Explore demo
+          Reset
         </button>
-      )}
-    </div>
-  );
-
-  if (view === "guide") {
-    return (
-      <article className="welcome information-page">
-        <div className="information-heading">
-          <span className="section-kicker">
-            LEARN IMPACTGRAPH
-          </span>
-
-          <h1>How it works</h1>
-
-          <p>
-            Follow a change from source code to the
-            classes that may need review.
-          </p>
-        </div>
-
-        <div className="pipeline">
-          {stages.map(([name], i) => (
+      </div>
+      <div className="wg-mode" role="group" aria-label="Trace direction">
+        <button
+          type="button"
+          aria-pressed={!uses}
+          onClick={() => setUses(false)}
+        >
+          Change impact
+        </button>
+        <button type="button" aria-pressed={uses} onClick={() => setUses(true)}>
+          Dependencies
+        </button>
+      </div>
+      <div className="wg-network">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+        >
+          {links.map(([a, b]) => {
+            const from = uses ? a : b,
+              to = uses ? b : a;
+            const [x, y] = positions[from],
+              [u, v] = positions[to];
+            const depth = hops.get(components[to]);
+            const active =
+              towardTarget.get(components[to]) === components[from];
+            const mid = (y + v) / 2;
+            const d = `M${x} ${y} C${x} ${mid} ${u} ${mid} ${u} ${v}`;
+            return (
+              <g
+                key={a + "-" + b}
+                data-depth={active ? (depth === 1 ? "one" : "many") : "off"}
+              >
+                <path d={d} />
+                {active && (
+                  <path
+                    className="wg-chevron"
+                    transform={`translate(${(x + u) / 2} ${mid}) rotate(${(Math.atan2(v - y, (u - x) * 2) * 180) / Math.PI})`}
+                    d="M-1.5 -1.3 L0 0 L-1.5 1.3"
+                  />
+                )}
+                {active && (
+                  <path
+                    className="wg-pulse"
+                    d={d}
+                    pathLength={100}
+                    style={{ animationDelay: ((depth ?? 1) - 1) * 0.55 + "s" }}
+                  />
+                )}
+              </g>
+            );
+          })}
+        </svg>
+        {components.map((name, i) => {
+          const depth = hops.get(name);
+          const role =
+            depth === 0
+              ? "start"
+              : depth === 1
+                ? "one"
+                : depth === undefined
+                  ? "off"
+                  : "many";
+          return (
             <button
               type="button"
+              className="wg-node"
               key={name}
-              onClick={() => choose(i)}
-              aria-pressed={stage === i}
+              data-depth={role}
+              aria-pressed={name === target}
+              style={{
+                left: positions[i][0] + "%",
+                top: positions[i][1] + "%",
+              }}
+              onClick={() => select(name)}
             >
-              <small>0{i + 1}</small>
-              {name}
+              <strong>{name}</strong>
+              <small>
+                {depth === 0
+                  ? uses
+                    ? "Selected"
+                    : "Changed"
+                  : depth === undefined
+                    ? "Outside path"
+                    : depth === 1
+                      ? "Direct"
+                      : depth + " hops"}
+              </small>
             </button>
-          ))}
+          );
+        })}
+        <div className="wg-count" aria-hidden="true">
+          <b>{reached.length}</b>
+          <small>{uses ? "Dependencies" : "Affected"}</small>
         </div>
-
-        <section className="split">
-          <div className="stage-content">
-            <span className="section-kicker">
-              STEP {stage + 1} OF {stages.length}
-            </span>
-
-            <h2>{stages[stage][0]}</h2>
-
-            <p aria-live="polite">
-              {stages[stage][1]}
-            </p>
-
-            <div className="stage-actions">
-              {stage > 0 && (
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => choose(stage - 1)}
-                >
-                  Previous
-                </button>
-              )}
-
-              {stage < stages.length - 1 && (
-                <button
-                  type="button"
-                  className="primary"
-                  onClick={() => choose(stage + 1)}
-                >
-                  Next stage
-                  <Icon name="arrow" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          <Demo />
-        </section>
-
-        {start}
-      </article>
-    );
-  }
-
-  if (view === "about") {
-    return (
-      <article className="welcome information-page">
-        <div className="information-heading">
-          <span className="section-kicker">
-            ABOUT IMPACTGRAPH
-          </span>
-
-          <h1>
-            Making software complexity{" "}
-            <em>visually understandable.</em>
-          </h1>
-
-          <p>
-            ImpactGraph turns Java source into a map
-            of dependencies. When a shared class
-            changes, the code that needs review may
-            live several packages away.
-          </p>
-        </div>
-
-        <section className="split">
-          <div>
-            <h2>From files to relationships</h2>
-
-            <p>
-              A directory lists files. It leaves you
-              to work out which callers depend on
-              Ledger.
-            </p>
-
-            <pre>
-              {[
-                "Checkout.java",
-                "Ledger.java",
-                "Orders.java",
-                "Payments.java",
-                "Returns.java",
-              ].join("\n")}
-            </pre>
-
-            <p>
-              Follow the highlighted paths to see why
-              a change to Ledger could reach checkout.
-            </p>
-          </div>
-
-          <Demo />
-        </section>
-
-        <section className="information-card">
-          <h2>Built on static analysis</h2>
-
-          <p>
-            Spring Boot scans Java source and stores
-            a directed graph in PostgreSQL. The
-            Next.js explorer uses React Flow to reveal
-            connections on demand.
-          </p>
-
-          <p>
-            A dependency suggests where to review and
-            test. Runtime behavior still depends on
-            how the code executes.
-          </p>
-        </section>
-
-        <section className="information-card">
-          <h2>Understanding software evolution</h2>
-
-          <p>
-            Change Intelligence compares Git revisions
-            to identify semantic source changes and
-            trace potentially affected components
-            using revision-aware dependency graphs.
-          </p>
-
-          <p>
-            Analysis results provide source evidence
-            and dependency paths rather than
-            predictions of guaranteed failures.
-          </p>
-        </section>
-
-        {start}
-      </article>
-    );
-  }
-
-  if (view === "docs") {
-    return (
-      <article className="welcome information-page">
-        <div className="information-heading">
-          <span className="section-kicker">
-            KNOWLEDGE BASE
-          </span>
-
-          <h1>Documentation</h1>
-
-          <p>
-            Understand dependencies. Anticipate impact.
-            Engineer with confidence.
-          </p>
-        </div>
-
-        <div className="documentation-list">
-          {[
-            [
-              "Import and rescan",
-              "Paste a public GitHub repository URL under Repositories. Open a saved project and use Rescan project to rebuild its graph from the stored source.",
-            ],
-            [
-              "Find a starting point",
-              "Search Architecture overview by Java class or package. Used by counts distinct direct dependents. Select a row to open the map.",
-            ],
-            [
-              "Read the graph",
-              "An arrow points to a dependency. Use + Uses or + Used by on a card, More for additional neighbors, and Collapse all branches to return to the focus. Drag the background to pan and use the lower-left controls to zoom or fit.",
-            ],
-            [
-              "Evaluate a change",
-              "Select a card, then Analyze in the inspector. Open an affected row to see a representative shortest dependency path. Direct means one edge, indirect means two or more.",
-            ],
-            [
-              "Compare Git revisions",
-              "Open Change Intelligence, select a repository and choose the base and target revisions. Review semantic changes, affected components and the available dependency evidence.",
-            ],
-            [
-              "Interpret analysis results",
-              "Potential impact identifies components that may require review or testing. Static dependency evidence does not guarantee a runtime failure.",
-            ],
-            [
-              "Troubleshoot missing results",
-              "Check that Spring Boot is reachable and the stored project path contains Java source. Retry after restoring the connection. A missing path means the saved graph cannot explain that API result.",
-            ],
-          ].map(([name, text]) => (
-            <details key={name}>
-              <summary>{name}</summary>
-              <p>{text}</p>
-            </details>
-          ))}
-        </div>
-
-        {start}
-      </article>
-    );
-  }
-
-  return (
-    <article className="welcome dashboard-home">
-      {/* Workspace introduction */}
-
-      <section className="dashboard-intro">
-        <div className="dashboard-intro-copy">
-          <span className="section-kicker">
-            SOFTWARE INTELLIGENCE WORKSPACE
-          </span>
-
-          <h1>Your engineering workspace.</h1>
-
-          <p>
-            Understand your architecture, explore
-            dependencies and trace the impact of
-            software changes.
-          </p>
-        </div>
-
-        <div className="dashboard-actions">
-          <button
-            type="button"
-            className="primary"
-            onClick={() => navigate("repositories")}
-          >
-            <Icon name="repositories" />
-            Import repository
-          </button>
-
-          <button
-            type="button"
-            className="secondary"
-            disabled={busy || !ready || !projects.length}
-            onClick={() => navigate("changes")}
-          >
-            <Icon name="changes" />
-            Compare revisions
-          </button>
-        </div>
-      </section>
-
-      {/* Live workspace metrics */}
-
-      <section className="dashboard-section">
-        <div className="dashboard-section-heading">
-          <div>
-            <h2>Workspace overview</h2>
-
-            <p>
-              Your repositories and reconstructed
-              architecture.
-            </p>
-          </div>
-
-          <div
-            className={`workspace-status ${
-              busy
-                ? "loading"
-                : ready
-                ? "available"
-                : "unavailable"
-            }`}
-            role="status"
-          >
-            <span />
-
-            {busy
-              ? "Loading workspace"
-              : ready
-              ? "Workspace available"
-              : "Workspace unavailable"}
-          </div>
-        </div>
-
-        {ready ? (
-          <>
-            <div className="dashboard-metrics">
-              <div className="dashboard-metric-card">
-                <div className="metric-icon">
-                  <Icon name="repositories" />
-                </div>
-
-                <Metric
-                  label="Imported repositories"
-                  value={projects.length}
-                />
-
-                <small>Saved in your workspace</small>
-              </div>
-
-              <div className="dashboard-metric-card">
-                <div className="metric-icon">
-                  <Icon name="overview" />
-                </div>
-
-                <Metric
-                  label="Analyzed classes"
-                  value={summary.totalClasses}
-                />
-
-                <small>
-                  {current?.projectName ??
-                    "Workspace summary"}
-                </small>
-              </div>
-
-              <div className="dashboard-metric-card">
-                <div className="metric-icon">
-                  <Icon name="explorer" />
-                </div>
-
-                <Metric
-                  label="Dependency relationships"
-                  value={summary.totalDependencies}
-                />
-
-                <small>
-                  {current?.projectName ??
-                    "Workspace summary"}
-                </small>
-              </div>
-            </div>
-
-            {current && (
-              <div className="repository-context">
-                <Icon name="repositories" />
-
-                <span>Selected repository</span>
-
-                <strong>{current.projectName}</strong>
-
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    navigate("repositories")
-                  }
-                >
-                  Change repository
-                  <Icon name="chevron" />
-                </button>
-              </div>
-            )}
-          </>
-        ) : (
-          <div className="dashboard-empty">
-            <Icon name="database" />
-
-            <p role="status">
-              {busy
-                ? "Loading workspace data…"
-                : "Workspace data is currently unavailable."}
-            </p>
+      </div>
+      <div className="wg-trace" aria-live="polite" aria-atomic="true">
+        <strong>
+          {target} · {reached.length} {relation}
+        </strong>
+        {!!reached.length && (
+          <div className="wg-key">
+            <span>{direct} direct</span>
+            <span>{reached.length - direct} indirect</span>
           </div>
         )}
-      </section>
+        <p>
+          {chain.length
+            ? chain.join(" → ")
+            : uses
+              ? "This class uses no other class in the sample."
+              : "No other sample class depends on this one."}
+        </p>
+      </div>
+      <p>
+        {uses
+          ? "Arrows point to dependencies."
+          : "Impact travels toward callers."}{" "}
+        Select a class to change the starting point.
+      </p>
+    </section>
+  );
+}
 
-      {/* Main analysis workspaces */}
-
-      <section className="dashboard-section">
-        <div className="dashboard-section-heading">
-          <div>
-            <h2>Analysis workspaces</h2>
-
-            <p>
-              Explore your software from structure
-              to evolution.
-            </p>
-          </div>
-        </div>
-
-        <div className="analysis-workspaces">
-          {features.map((feature) => (
-            <button
-              type="button"
-              key={feature.key}
-              className={`analysis-workspace-card feature-${feature.key}`}
-              onClick={() =>
-                navigate(
-                  projects.length
-                    ? feature.key
-                    : "guide"
-                )
-              }
-            >
-              <div className="analysis-card-top">
-                <span className="analysis-card-icon">
-                  <Icon name={feature.key} />
-                </span>
-
-                <span className="analysis-card-arrow">
-                  <Icon name="arrow" />
-                </span>
-              </div>
-
-              <span className="analysis-category">
-                {feature.category}
-              </span>
-
-              <h3>{feature.name}</h3>
-
-              <p>{feature.description}</p>
-
-              <span className="analysis-card-link">
-                {projects.length
-                  ? "Open workspace"
-                  : "Learn more"}
-                <Icon name="chevron" />
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {/* Repositories and recent activity */}
-
-      <section className="dashboard-activity">
-        <div className="dashboard-panel">
-          <div className="dashboard-panel-heading">
+export function Welcome({ view, navigate, current, busy }: Props) {
+  const [step, setStep] = useState(0);
+  const [query, search] = useState("");
+  const [topic, filter] = useState("All");
+  function go(to: View) {
+    navigate(to);
+    window.scrollTo(0, 0);
+  }
+  function action(to: View) {
+    const dest = current ? to : "repositories";
+    return (
+      <button
+        type="button"
+        className="wg-action"
+        disabled={busy}
+        onClick={() => go(dest)}
+      >
+        Open{" "}
+        {dest === "repositories"
+          ? "repositories"
+          : dest === "changes"
+            ? "Change Intelligence"
+            : dest === "overview"
+              ? "architecture overview"
+              : dest === "impact"
+                ? "change impact"
+                : "dependency explorer"}{" "}
+        <Icon name="arrow" />
+      </button>
+    );
+  }
+  const entries = docs.filter(
+    ([group, title, body]) =>
+      (topic === "All" || topic === group) &&
+      [group, title, body]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  );
+  return (
+    <article className="wg">
+      {view === "about" ? (
+        <>
+          <div className="wg-hero">
             <div>
-              <h2>Recent repositories</h2>
-              <p>Continue exploring your projects.</p>
-            </div>
-
-            <button
-              type="button"
-              className="text-action"
-              onClick={() => navigate("repositories")}
-            >
-              View all
-              <Icon name="chevron" />
-            </button>
-          </div>
-
-          <div className="repository-list">
-            {projects.slice(0, 4).map((p) => (
-              <div
-                className="repository-list-row"
-                key={p.id}
-              >
-                <span className="repository-list-icon">
-                  <Icon name="repositories" />
-                </span>
-
-                <div className="repository-list-name">
-                  <strong>{p.projectName}</strong>
-
-                  {current?.id === p.id && (
-                    <small>Selected repository</small>
-                  )}
-                </div>
-
-                <div className="repository-list-actions">
-                  <button
-                    type="button"
-                    className="text-action"
-                    disabled={busy}
-                    onClick={() =>
-                      open(p.id, "explorer")
-                    }
-                  >
-                    Explore
-                  </button>
-
-                  <button
-                    type="button"
-                    className="text-action"
-                    disabled={busy}
-                    onClick={() =>
-                      open(p.id, "impact")
-                    }
-                  >
-                    Analyze
-                  </button>
-                </div>
-              </div>
-            ))}
-
-            {!projects.length && (
-              <div className="dashboard-empty">
-                <Icon name="repositories" />
-
-                <p>
-                  {busy
-                    ? "Loading repositories…"
-                    : ready
-                    ? "Import a repository to start your workspace."
-                    : "Repository data unavailable."}
-                </p>
-
-                {ready && !busy && (
-                  <button
-                    type="button"
-                    className="secondary"
-                    onClick={() =>
-                      navigate("repositories")
-                    }
-                  >
-                    Import repository
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="dashboard-panel">
-          <div className="dashboard-panel-heading">
-            <div>
-              <h2>Recent impact analyses</h2>
-              <p>Activity from this session.</p>
-            </div>
-
-            <span className="session-label">
-              This session
-            </span>
-          </div>
-
-          <div className="analysis-history">
-            {history.length ? (
-              history.map((item, i) => (
-                <div
-                  className="history-row"
-                  key={i}
-                >
-                  <span className="history-icon">
-                    <Icon name="impact" />
-                  </span>
-
-                  <div className="history-description">
-                    <strong>{item.target}</strong>
-                    <small>{item.project}</small>
-
-                    {i === 0 && (
-                      <span className="latest-label">
-                        Latest analysis
-                      </span>
-                    )}
-                  </div>
-
-                  <span className="history-count">
-                    <strong>{item.count}</strong>
-                    <small>Affected</small>
-                  </span>
-                </div>
-              ))
-            ) : (
-              <div className="dashboard-empty">
-                <Icon name="impact" />
-
-                <h3>No recent analyses</h3>
-
-                <p>
-                  Run a change impact analysis to see
-                  potentially affected components here.
-                </p>
-
+              <div className="wg-eyebrow">About ImpactGraph</div>
+              <h1>
+                One change. <em>Which classes need review?</em>
+              </h1>
+              <p>
+                ImpactGraph maps Java classes and microservices, traces changes
+                across Git revisions and links affected components to regression
+                tests.
+              </p>
+              <div className="wg-actions">
                 <button
                   type="button"
-                  className="secondary"
-                  disabled={
-                    busy || !ready || !projects.length
-                  }
-                  onClick={() => navigate("impact")}
+                  className="wg-action"
+                  onClick={() => go("guide")}
                 >
-                  Run impact analysis
-                  <Icon name="arrow" />
+                  Try the walkthrough <Icon name="arrow" />
+                </button>
+                <a href={repo} target="_blank" rel="noreferrer">
+                  GitHub ↗
+                </a>
+              </div>
+            </div>
+            <Demo />
+          </div>
+          <section>
+            <h2>How the system fits together</h2>
+            <div className="wg-stack">
+              {[
+                [
+                  "source",
+                  "Source analysis",
+                  "Spring Boot uses Git and JavaParser to inspect committed Java source, declarations and supported REST relationships.",
+                ],
+                [
+                  "database",
+                  "Saved graphs",
+                  "PostgreSQL stores projects, dependency graphs and comparisons. Clerk identity and backend ownership checks separate users’ projects.",
+                ],
+                [
+                  "explorer",
+                  "Interactive review",
+                  "Next.js and React Flow show dependencies, evidence paths and suggested tests. Static evidence cannot predict runtime failure.",
+                ],
+              ].map(([icon, title, text]) => (
+                <div key={title}>
+                  <Icon name={icon as "source" | "database" | "explorer"} />
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+          <section className="wg-credit">
+            <div className="wg-eyebrow">Academic project</div>
+            <h3>
+              Dependency Graph Reconstruction and Change Impact Analysis for
+              Microservice-Based Software Evolution
+            </h3>
+            <h2>Project team</h2>
+            <p>B. Narayana · S. Karthik Goud · R. Suhas</p>
+            <p>Project guide · Mr. C. V. Ajay Kumar</p>
+            <a
+              href={repo + "/blob/main/docs/phase-iv-c.md"}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Evaluation methodology and limitations ↗
+            </a>
+          </section>
+        </>
+      ) : view === "guide" ? (
+        <>
+          <header>
+            <div className="wg-eyebrow">Guided walkthrough</div>
+            <h1>How it works</h1>
+            <p>
+              Follow a change from Java source to a regression test shortlist.
+              The example works without importing a repository.
+            </p>
+          </header>
+          <div className="wg-split">
+            <section className="wg-steps">
+              <div
+                className="wg-progress"
+                aria-label={`Step ${step + 1} of ${steps.length}`}
+              >
+                {steps.map(([name], i) => (
+                  <i key={name} data-on={i <= step} />
+                ))}
+              </div>
+              {steps.map(([name, destination, description], i) => (
+                <div key={name}>
+                  <button
+                    type="button"
+                    aria-expanded={step === i}
+                    onClick={() => setStep(i)}
+                  >
+                    <span>0{i + 1}</span>
+                    {name}
+                  </button>
+                  {step === i && (
+                    <div className="wg-body">
+                      <p>{description}</p>
+                      <div className="wg-tip">
+                        <small>In the sample</small>
+                        {tips[i]}
+                      </div>
+                      {action(destination)}
+                    </div>
+                  )}
+                </div>
+              ))}
+              <div className="wg-actions">
+                <button
+                  type="button"
+                  disabled={!step}
+                  onClick={() => setStep(step - 1)}
+                >
+                  ← Previous
+                </button>
+                <small>
+                  {step + 1} / {steps.length}
+                </small>
+                <button
+                  type="button"
+                  onClick={() =>
+                    step === steps.length - 1 ? go("docs") : setStep(step + 1)
+                  }
+                >
+                  {step === steps.length - 1 ? "Documentation" : "Next step"} →
+                </button>
+              </div>
+            </section>
+            <Demo key={step} stage={step} />
+          </div>
+        </>
+      ) : (
+        <>
+          <header>
+            <div className="wg-eyebrow">Workspace reference</div>
+            <h1>Documentation</h1>
+            <p>
+              Find a workflow, interpret a result or troubleshoot missing
+              evidence.
+            </p>
+          </header>
+          <section className="wg-help">
+            <div className="wg-find">
+              <Icon name="search" />
+              <input
+                type="search"
+                aria-label="Search documentation"
+                value={query}
+                placeholder="Search by topic, feature or question…"
+                onChange={(e) => search(e.target.value)}
+              />
+            </div>
+            <div className="wg-choices">
+              {["All", ...new Set(docs.map((d) => d[0]))].map((t) => (
+                <button
+                  type="button"
+                  key={t}
+                  aria-label={t}
+                  aria-pressed={topic === t}
+                  onClick={() => filter(t)}
+                >
+                  {t}{" "}
+                  <small>
+                    {t === "All"
+                      ? docs.length
+                      : docs.filter((d) => d[0] === t).length}
+                  </small>
+                </button>
+              ))}
+            </div>
+            <div className="wg-demo-head">
+              <small role="status">
+                {entries.length} {entries.length === 1 ? "article" : "articles"}
+              </small>
+              {entries.length > 0 && (topic !== "All" || query) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    filter("All");
+                    search("");
+                  }}
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
+            {entries.map(([group, title, text, to]) => (
+              <details key={title}>
+                <summary>
+                  <strong>{title}</strong>
+                  <small>{group}</small>
+                </summary>
+                <p>{text}</p>
+                {action(to)}
+              </details>
+            ))}
+            {!entries.length && (
+              <div className="wg-actions">
+                No matching articles.
+                <button
+                  type="button"
+                  onClick={() => {
+                    filter("All");
+                    search("");
+                  }}
+                >
+                  Clear filters
                 </button>
               </div>
             )}
-          </div>
-        </div>
-      </section>
-
-      {/* Educational section */}
-
-      <section className="dashboard-learning">
-        <div className="learning-copy">
-          <span className="section-kicker">
-            INTERACTIVE LEARNING
-          </span>
-
-          <h2>
-            Understand the ripple effect of change.
-          </h2>
-
-          <p>
-            Explore how a change to one component
-            can propagate through a dependency graph.
-            Select a node to see its potential impact.
-          </p>
-
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => navigate("guide")}
-          >
-            How ImpactGraph works
-            <Icon name="arrow" />
-          </button>
-        </div>
-
-        <Demo />
-      </section>
-
-      <footer className="dashboard-footer">
-        <span>
-          <Icon name="brand" />
-          ImpactGraph
-        </span>
-
-        <p>
-          Static analysis · Dependency evidence ·
-          Software evolution
-        </p>
-
-        <button
-          type="button"
-          className="text-action"
-          onClick={() => navigate("docs")}
-        >
-          Documentation
-          <Icon name="chevron" />
-        </button>
-      </footer>
+          </section>
+        </>
+      )}
+      <div className="wg-bottom">
+        {(["about", "guide", "docs"] as const)
+          .filter((v) => v !== view)
+          .map((v) => (
+            <button type="button" key={v} onClick={() => go(v)}>
+              <Icon name={v} />
+              {v === "guide"
+                ? "How it works"
+                : v === "docs"
+                  ? "Documentation"
+                  : "About"}
+            </button>
+          ))}
+      </div>
     </article>
   );
 }

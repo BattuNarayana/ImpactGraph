@@ -4,8 +4,10 @@ import { useAuth } from "@clerk/nextjs";
 import Link from "next/link";
 import { useState } from "react";
 import "./landing.css";
+import { ImpactIntro, ImpactLogo } from "./impact-logo";
 
 const repo = "https://github.com/BattuNarayana/ImpactGraph";
+
 const stack = [
   "Java",
   "Spring Boot",
@@ -15,7 +17,9 @@ const stack = [
   "React Flow",
   "TypeScript",
   "Git",
+  "Clerk",
 ];
+
 const services = [
   "Payments",
   "Inventory",
@@ -24,7 +28,7 @@ const services = [
   "Checkout",
   "Gateway",
 ];
-// Example links point from dependency to consumer, in impact order.
+
 const edges = [
   [0, 2],
   [0, 3],
@@ -33,160 +37,349 @@ const edges = [
   [3, 5],
   [2, 5],
 ];
-const roles = ["Changed", "Direct", "Indirect", "Outside path"];
 
+const roles = [
+  "Changed",
+  "Direct impact",
+  "Indirect impact",
+  "Outside path",
+];
+
+const icons = {
+  graph:
+    "M6 3h5v5H6z M2 16h5v5H2z M17 16h5v5h-5z M8.5 8v4H4.5v4 M8.5 12h11v4",
+
+  change:
+    "M6 3v12 M18 9v2a5 5 0 0 1-5 5H9 M6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6 M18 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6",
+
+  test:
+    "M9 3h6 M10 3v7L4 19a1.5 1.5 0 0 0 1.3 2h13.4a1.5 1.5 0 0 0 1.3-2l-6-9V3 M7 15h10",
+
+  arrow:
+    "M4 12h16 M13 5l7 7-7 7",
+
+  external:
+    "M7 17 17 7 M7 7h10v10",
+
+  service:
+    "M12 2l9 5v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10",
+
+  reset:
+    "M3 12a9 9 0 1 0 3-6.7L3 8 M3 3v5h5",
+
+  code:
+    "M8 6l-6 6 6 6 M16 6l6 6-6 6 M14 3l-4 18",
+} as const;
+
+function Icon({
+  name,
+  size = 20,
+}: {
+  name: keyof typeof icons;
+  size?: number;
+}) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={icons[name]} />
+    </svg>
+  );
+}
+
+function Logo() {
+  return (
+    <Link
+  href="/"
+  className="ig-logo"
+  aria-label="ImpactGraph home"
+>
+  <ImpactLogo
+    size={36}
+    variant="compact"
+    motion="static"
+  />
+</Link>
+  );
+}
+
+// Follow dependency relationships toward affected consumers.
 function trace(start: number) {
   const paths = new Map<number, number[]>([[start, [start]]]);
+
   const queue = [start];
+
   for (const node of queue) {
     for (const [from, to] of edges) {
       if (from !== node || paths.has(to)) continue;
+
       paths.set(to, [...paths.get(node)!, to]);
+
       queue.push(to);
     }
   }
+
   return paths;
 }
 
 function Demo() {
   const [root, select] = useState(0);
+  const [replay, setReplay] = useState(0);
+
   const paths = trace(root);
+
   const longest = Array.from(paths.values()).at(-1)!;
+
   const role = (i: number) =>
-    paths.has(i) ? Math.min(paths.get(i)!.length - 1, 2) : 3;
+    paths.has(i)
+      ? Math.min(paths.get(i)!.length - 1, 2)
+      : 3;
+
+  const direct = services.filter((_, i) => role(i) === 1).length;
+
+  const indirect = services.filter((_, i) => role(i) === 2).length;
+
+  function selectService(index: number) {
+    select(index);
+    setReplay((value) => value + 1);
+  }
+
   return (
-    <section className="ig-demo" id="demo" aria-label="Interactive example">
-      <div className="ig-bar">
-        <strong>Impact explorer</strong>
-        <span>Sample graph</span>
+    <section
+      className="ig-demo"
+      id="demo"
+      aria-label="Interactive change impact example"
+    >
+      <div className="ig-demo-top">
+        <div className="ig-demo-title">
+          <Icon name="graph" size={18} />
+          Impact explorer
+        </div>
+
+        <div className="ig-demo-controls">
+          <span className="ig-sample">
+            <i />
+            Sample graph
+          </span>
+
+          <button
+            type="button"
+            className="ig-reset"
+            title="Reset example"
+            aria-label="Reset example"
+            onClick={() => selectService(0)}
+          >
+            <Icon name="reset" size={16} />
+          </button>
+        </div>
       </div>
+
+      <div className="ig-demo-context">
+        <span>Simulating change in</span>
+        <strong>{services[root]}Service</strong>
+      </div>
+
       <div className="ig-field">
         <svg
-          viewBox="0 0 100 100"
+          className="ig-connections"
+          viewBox="0 0 100 360"
           preserveAspectRatio="none"
           aria-hidden="true"
-          key={root}
+          key={`${root}-${replay}`}
         >
           {edges.map(([a, b]) => {
-            const x = a % 2 ? 74 : 26,
-              y = 18 + Math.floor(a / 2) * 32;
-            const end = b % 2 ? 74 : 26;
-            const d =
-              "M" +
-              x +
-              " " +
-              y +
-              " C" +
-              x +
-              " " +
-              (y + 22) +
-              " " +
-              end +
-              " " +
-              (y + 10) +
-              " " +
-              end +
-              " " +
-              (y + 32);
+            const x = a % 2 ? 74 : 26;
+            const y = 60 + Math.floor(a / 2) * 120;
+
+            const endX = b % 2 ? 74 : 26;
+            const endY = 60 + Math.floor(b / 2) * 120;
+
+            const d = `
+              M ${x} ${y}
+              C ${x} ${y + 82},
+              ${endX} ${endY - 82},
+              ${endX} ${endY}
+            `;
+
             const active = paths.has(a);
+
             return (
-              <g key={a + "-" + b} className={"ig-r" + (active ? role(b) : 3)}>
-                <path d={d} opacity={active ? 0.75 : 0.34} />
+              <g
+                key={`${a}-${b}`}
+                className={`ig-r${active ? role(b) : 3}`}
+              >
+                <path
+                  d={d}
+                  className="ig-edge"
+                  opacity={active ? 0.65 : 0.2}
+                />
+
                 {active && (
                   <path
                     d={d}
                     pathLength="100"
                     className="ig-travel"
-                    style={{ animationDelay: role(a) * 0.65 + "s" }}
+                    style={{
+                      animationDelay: `${role(a) * 0.65}s`,
+                    }}
                   />
                 )}
               </g>
             );
           })}
         </svg>
+
         {services.map((name, i) => (
           <button
+            type="button"
             key={name}
             aria-pressed={root === i}
-            onClick={() => select(i)}
-            className={"ig-node ig-r" + role(i)}
+            onClick={() => selectService(i)}
+            className={`ig-node ig-r${role(i)}`}
             style={{
               left: i % 2 ? "74%" : "26%",
-              top: 18 + Math.floor(i / 2) * 32 + "%",
+              top: `${60 + Math.floor(i / 2) * 120}px`,
             }}
           >
-            <b>{name}</b>
-            <small>{roles[role(i)]}</small>
+            <div className="ig-node-icon">
+              <Icon name="service" size={19} />
+            </div>
+
+            <div className="ig-node-copy">
+              <b>{name}</b>
+              <small>{roles[role(i)]}</small>
+            </div>
           </button>
         ))}
       </div>
-      <div className="ig-result" aria-live="polite">
-        <strong>{paths.size - 1} potentially affected</strong>
+
+      <div className="ig-statistics" aria-live="polite">
         <div>
-          {longest.length === 1
-            ? "No dependents in this example"
-            : longest.map((i) => services[i]).join(" → ")}
+          <strong>{paths.size - 1}</strong>
+          <span>Potentially affected</span>
+        </div>
+
+        <div>
+          <strong className="ig-direct-count">{direct}</strong>
+          <span>Direct impact</span>
+        </div>
+
+        <div>
+          <strong className="ig-indirect-count">{indirect}</strong>
+          <span>Indirect impact</span>
         </div>
       </div>
-      <p>Select any service. Pulses travel toward its dependents.</p>
+
+      <div className="ig-evidence">
+        <span>Example impact path</span>
+
+        <div className="ig-path">
+          {longest.length === 1 ? (
+            <small>No dependents in this example</small>
+          ) : (
+            longest.map((id, index) => (
+              <div key={id}>
+                {index > 0 && <Icon name="arrow" size={15} />}
+                <strong>{services[id]}</strong>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      <div className="ig-demo-hint">
+        Select any service to explore its potential impact.
+      </div>
     </section>
   );
 }
 
 const steps = [
-  [
-    "Map the architecture",
-    "Import a Java repository. Explore classes, service boundaries and REST endpoints without running the imported code.",
-  ],
-  [
-    "Trace a change",
-    "Compare Git revisions. Follow a changed endpoint back to the clients and services that use it.",
-  ],
-  [
-    "Plan your review",
-    "Inspect the evidence behind each risk ranking. Find related regression tests and see where coverage is uncertain.",
-  ],
-];
+  {
+    icon: "graph",
+    title: "Map your architecture",
+    description:
+      "Import a Java repository and explore its classes, service boundaries, REST endpoints and dependencies.",
+    tag: "Dependency reconstruction",
+  },
+  {
+    icon: "change",
+    title: "Trace every change",
+    description:
+      "Compare Git revisions and follow direct and indirect impact paths across connected components.",
+    tag: "Change intelligence",
+  },
+  {
+    icon: "test",
+    title: "Prioritize your tests",
+    description:
+      "Review risk rankings, inspect supporting evidence and identify relevant regression tests.",
+    tag: "Test prioritization",
+  },
+] as const;
 
 export default function Home() {
   const { isSignedIn, isLoaded } = useAuth();
-  const paused = false;
+
   return (
     <main className="ig-home">
-      <header>
-        <div className="ig-wrap ig-row">
-          <Link href="/" className="ig-logo">
-            <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-              <path
-                d="M6 24L16 7L26 24Z"
-                stroke="#aa93ff"
-                strokeWidth="2"
-                fill="none"
-              />
-              {[6, 16, 26].map((x) => (
-                <circle
-                  key={x}
-                  cx={x}
-                  cy={x === 16 ? 7 : 24}
-                  r="5"
-                  fill={x === 16 ? "#beacff" : "#8564ff"}
-                />
-              ))}
-            </svg>
-            ImpactGraph
-          </Link>
-          <nav>
+      <ImpactIntro />
+      <div className="ig-background" aria-hidden="true" />
+
+      {/* Navigation */}
+
+      <header className="ig-header">
+        <div className="ig-wrap ig-navigation">
+          <Logo />
+
+          <nav aria-label="Landing page navigation">
+            <a href="#demo">Interactive demo</a>
+
             <a href="#workflow">How it works</a>
-            <a href={repo}>GitHub ↗</a>
+
+            <a
+              href={repo}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              GitHub
+              <Icon name="external" size={15} />
+            </a>
           </nav>
-          <Link className="ig-open" prefetch={false} href={isLoaded && !isSignedIn ? "/sign-in" : "/workspace"}>
-            {isLoaded && !isSignedIn ? "Sign in →" : "Workspace →"}
+
+          <Link
+            className="ig-open"
+            prefetch={false}
+            href={
+              isLoaded && !isSignedIn
+                ? "/sign-in"
+                : "/workspace"
+            }
+          >
+            {isLoaded && !isSignedIn ? "Sign in" : "Workspace"}
+
+            <Icon name="arrow" size={16} />
           </Link>
         </div>
       </header>
+
+      {/* Hero section */}
+
       <div className="ig-wrap ig-hero">
-        <section>
-          <div className="ig-kicker">Java · Change impact analysis</div>
+        <section className="ig-intro">
+          <div className="ig-kicker">
+            <span className="ig-status-dot" />
+            Java microservice analysis
+          </div>
+
           <h1>
             One change.
             <br />
@@ -196,64 +389,144 @@ export default function Home() {
               could break?
             </em>
           </h1>
+
           <p>
-            Trace dependencies across Java microservices, review risks and
-            decide which tests to run before you merge.
+            Understand how code changes propagate across Java
+            microservices. Explore dependencies, assess risks and
+            identify the tests that matter before you merge.
           </p>
+
           <div className="ig-actions">
-            <Link href="/workspace" prefetch={false} className="ig-primary">
-              Open workspace ↗
+            <Link
+              href="/workspace"
+              prefetch={false}
+              className="ig-primary"
+            >
+              Open workspace
+              <Icon name="arrow" size={19} />
             </Link>
-            <a href="#demo">Try the graph ↓</a>
+
+            <a
+              href={repo}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ig-secondary"
+            >
+              <Icon name="code" size={19} />
+              View source
+            </a>
+          </div>
+
+          <div className="ig-note">
+            <span>Static analysis</span>
+            <i />
+            <span>Evidence-based insights</span>
           </div>
         </section>
+
         <Demo />
       </div>
+
+      {/* Technology ribbon */}
+
       <div className="ig-strip">
-        <div className="ig-wrap ig-row">
-          <span>Built with</span>
+        <div className="ig-wrap ig-ribbon">
+          <span className="ig-built">Built with</span>
+
           <div className="ig-window">
-            <div
-              className="ig-track"
-              style={{ animationPlayState: paused ? "paused" : undefined }}
-            >
+            <div className="ig-track">
               {[0, 1, 2, 3].map((k) => (
                 <div key={k} aria-hidden={k !== 0}>
-                  {stack.map((s) => (
-                    <b key={s}>{s}</b>
+                  {stack.map((technology) => (
+                    <b key={technology}>{technology}</b>
                   ))}
                 </div>
               ))}
             </div>
           </div>
-          {/* <button
-            onClick={() => pause(!paused)}
-            aria-label={paused ? "Play ribbon" : "Pause ribbon"}
-          >
-            {paused ? "▶" : "Ⅱ"}
-          </button> */}
         </div>
       </div>
-      <section id="workflow" className="ig-wrap">
-        <div className="ig-kicker">How it works</div>
-        <h2>From Git diff to test plan</h2>
+
+      {/* Workflow */}
+
+      <section id="workflow" className="ig-wrap ig-workflow">
+        <div className="ig-section-heading">
+          <span className="ig-section-label">
+            How it works
+          </span>
+
+          <h2>
+            From Git diff to
+            <em> test plan.</em>
+          </h2>
+
+          <p>
+            Follow the evidence from a changed component to the
+            services and tests that depend on it.
+          </p>
+        </div>
+
         <div className="ig-steps">
-          {steps.map(([title, text], i) => (
-            <article key={title}>
-              <span>0{i + 1}</span>
-              <h3>{title}</h3>
-              <p>{text}</p>
+          {steps.map((step, i) => (
+            <article key={step.title} className="ig-step">
+              <div className="ig-step-top">
+                <div className="ig-step-icon">
+                  <Icon name={step.icon} size={25} />
+                </div>
+
+                <span>0{i + 1}</span>
+              </div>
+
+              <h3>{step.title}</h3>
+
+              <p>{step.description}</p>
+
+              <div className="ig-step-tag">
+                {step.tag}
+              </div>
             </article>
           ))}
         </div>
-        <footer>
-          Static analysis identifies possible impacts. Runtime behavior can
-          differ.
-          <a href={repo + "/blob/main/docs/phase-iv-c.md"}>
-            Evaluation methodology ↗
-          </a>
-        </footer>
       </section>
+
+      {/* Final call to action */}
+
+      <section className="ig-wrap ig-cta">
+        <div>
+          <h2>Explore your own codebase.</h2>
+
+          <p>
+            Import a public Java repository and discover how its
+            components connect.
+          </p>
+        </div>
+
+        <Link
+          href="/workspace"
+          prefetch={false}
+          className="ig-primary"
+        >
+          Get started
+          <Icon name="arrow" size={19} />
+        </Link>
+      </section>
+
+      {/* Footer */}
+
+      <footer className="ig-wrap ig-footer">
+        <Logo />
+
+        <span>Static analysis identifies potential impacts.</span>
+
+        <a
+          href={`${repo}/blob/main/docs/phase-iv-c.md`}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Evaluation methodology
+          <Icon name="external" size={15} />
+        </a>
+      </footer>
     </main>
   );
 }

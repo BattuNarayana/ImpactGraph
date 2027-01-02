@@ -1,0 +1,1198 @@
+/* =========================================
+   IMPACTGRAPH DASHBOARD
+========================================= */
+
+.db-page {
+  --db-panel: #141823;
+  --db-border: #ffffff12;
+  --db-text: #eef1fa;
+  --db-muted: #929eb5;
+  --db-accent: #b7a3ff;
+
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+
+  width: 100%;
+  min-width: 0;
+  max-width: 1500px;
+
+  margin-inline: auto;
+  padding-block: 10px 30px;
+
+  color: var(--db-text);
+
+  animation: db-enter 450ms ease both;
+}
+
+.db-page * {
+  box-sizing: border-box;
+}
+
+.db-page :is(h1, h2, h3, p) {
+  margin: 0;
+}
+
+.db-page button {
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.db-page button:disabled {
+  cursor: default;
+}
+
+.db-page :focus-visible {
+  outline: 2px solid #b7a3ff;
+  outline-offset: 3px;
+}
+
+.db-page svg {
+  flex-shrink: 0;
+}
+
+@keyframes db-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* =========================================
+   WELCOME HEADER
+========================================= */
+
+.db-welcome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 24px;
+
+  padding-block: 10px 12px;
+}
+
+.db-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+
+  margin-bottom: 12px;
+
+  color: #b7a3ff;
+
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1.6px;
+}
+
+.db-eyebrow i {
+  width: 7px;
+  height: 7px;
+
+  border-radius: 50%;
+  background: #ad93ff;
+
+  box-shadow: 0 0 13px #a78bfa80;
+}
+
+.db-page .db-welcome h1 {
+  font-size: clamp(30px, 3vw, 46px);
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.055em;
+
+  overflow-wrap: anywhere;
+}
+
+.db-welcome em {
+  color: #b7a3ff;
+  font-style: normal;
+}
+
+.db-page .db-welcome p {
+  margin-top: 10px;
+
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--db-muted);
+}
+
+/* =========================================
+   BUTTONS
+========================================= */
+
+.db-primary,
+.db-secondary,
+.db-link,
+.db-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  border: none;
+  white-space: nowrap;
+
+  transition:
+    background 200ms ease,
+    color 200ms ease,
+    transform 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.db-page .db-primary {
+  padding: 13px 19px;
+
+  border-radius: 10px;
+
+  background: linear-gradient(
+    115deg,
+    #c4b5fd,
+    #aa91ff
+  );
+
+  color: #19112d;
+
+  font-size: 14px;
+  font-weight: 650;
+
+  box-shadow: 0 5px 22px #8b5cf620;
+}
+
+.db-primary:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 28px #8b5cf640;
+}
+
+.db-primary:disabled {
+  opacity: 0.6;
+}
+
+.db-plus {
+  font-size: 21px;
+  line-height: 1;
+  font-weight: 400;
+}
+
+.db-page .db-secondary {
+  padding: 13px 18px;
+
+  border: 1px solid #ffffff20;
+  border-radius: 10px;
+
+  color: #e3e6f1;
+  background: #ffffff03;
+  font-size: 14px;
+}
+
+.db-secondary:hover {
+  background: #ffffff09;
+}
+
+.db-page .db-link {
+  padding: 0;
+  background: transparent;
+
+  color: #b7a3ff;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.db-link:hover:not(:disabled) {
+  color: #dfd2ff;
+}
+
+.db-link svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* =========================================
+   ACTIVE REPOSITORY
+========================================= */
+
+.db-current {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+
+  padding: 17px 22px;
+
+  border: 1px solid #a78bfa25;
+  border-radius: 14px;
+
+  background:
+    radial-gradient(
+      ellipse at 0% 50%,
+      #8b5cf611,
+      transparent 70%
+    ),
+    #131622;
+}
+
+.db-current-info {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+
+  min-width: 0;
+}
+
+.db-current-info > div:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+
+  min-width: 0;
+}
+
+.db-current-icon {
+  display: grid;
+  place-items: center;
+
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+
+  border-radius: 10px;
+  background: #a78bfa14;
+  color: #bda3ff;
+}
+
+.db-current-info small {
+  color: #9ba5bd;
+  font-size: 12px;
+}
+
+.db-current-info strong {
+  font-size: 15px;
+  font-weight: 600;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.db-page .db-switch {
+  padding: 9px 12px;
+
+  border: 1px solid #ffffff15;
+  border-radius: 8px;
+
+  background: #ffffff04;
+  color: #c9d0e2;
+
+  font-size: 13px;
+}
+
+.db-switch:hover:not(:disabled) {
+  background: #ffffff0a;
+}
+
+/* =========================================
+   METRIC CARDS
+========================================= */
+
+.db-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.db-violet {
+  --db-tone: #b7a3ff;
+}
+
+.db-blue {
+  --db-tone: #83b9ff;
+}
+
+.db-green {
+  --db-tone: #62d8b3;
+}
+
+.db-orange {
+  --db-tone: #f9bc78;
+}
+
+.db-page .db-metric {
+  position: relative;
+  overflow: hidden;
+
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+
+  min-width: 0;
+
+  padding: 22px;
+
+  text-align: left;
+
+  border: 1px solid var(--db-border);
+  border-radius: 15px;
+
+  color: var(--db-text);
+
+  background:
+    radial-gradient(
+      ellipse at 100% 0%,
+      color-mix(in srgb, var(--db-tone) 6%, transparent),
+      transparent 70%
+    ),
+    var(--db-panel);
+
+  transition:
+    transform 220ms ease,
+    border-color 220ms ease,
+    box-shadow 220ms ease;
+}
+
+.db-metric:hover:not(:disabled) {
+  transform: translateY(-4px);
+
+  border-color: color-mix(
+    in srgb,
+    var(--db-tone) 35%,
+    transparent
+  );
+
+  box-shadow: 0 12px 35px #00000020;
+}
+
+.db-metric-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+
+  width: 100%;
+  margin-bottom: 22px;
+}
+
+.db-icon {
+  display: grid;
+  place-items: center;
+
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+
+  border-radius: 11px;
+
+  color: var(--db-tone);
+
+  background: color-mix(
+    in srgb,
+    var(--db-tone) 10%,
+    transparent
+  );
+}
+
+.db-icon svg {
+  width: 21px;
+  height: 21px;
+}
+
+.db-metric-arrow {
+  display: flex;
+  align-items: center;
+
+  color: #707b94;
+
+  transform: rotate(-40deg);
+  transition: color 220ms ease;
+}
+
+.db-metric:hover .db-metric-arrow {
+  color: var(--db-tone);
+}
+
+.db-metric-value {
+  font-size: clamp(29px, 2.6vw, 40px);
+  font-weight: 650;
+  letter-spacing: -0.045em;
+  line-height: 1.15;
+
+  font-variant-numeric: tabular-nums;
+}
+
+.db-metric-label {
+  margin-top: 8px;
+
+  color: #e2e6f2;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.db-metric small {
+  margin-top: 5px;
+
+  color: #8d98b0;
+  font-size: 12px;
+}
+
+/* =========================================
+   DASHBOARD PANELS
+========================================= */
+
+.db-main-grid {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.45fr)
+    minmax(310px, 1fr);
+
+  gap: 20px;
+}
+
+.db-bottom-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.db-panel {
+  min-width: 0;
+  overflow: hidden;
+
+  border: 1px solid var(--db-border);
+  border-radius: 16px;
+
+  background: var(--db-panel);
+}
+
+.db-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+
+  padding: 22px 24px;
+
+  border-bottom: 1px solid #ffffff0c;
+}
+
+.db-panel-header h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+
+  color: #eff2fb;
+
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.4px;
+}
+
+.db-panel-header h2 svg {
+  color: #b7a3ff;
+}
+
+.db-page .db-panel-header p {
+  margin-top: 6px;
+
+  color: #929eb5;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* =========================================
+   ARCHITECTURE SPOTLIGHT
+========================================= */
+
+.db-preview-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  padding: 13px 22px;
+
+  border-bottom: 1px solid #ffffff0c;
+}
+
+.db-preview-toolbar > span {
+  white-space: nowrap;
+  font-size: 12px;
+  color: #9ba5bd;
+}
+
+.db-preview-toolbar select {
+  min-width: 0;
+  width: 65%;
+  max-width: 340px;
+
+  padding: 8px 10px;
+
+  border: 1px solid #ffffff16;
+  border-radius: 8px;
+
+  background: #0e121c;
+  color: #c9baff;
+
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+.db-graph {
+  position: relative;
+
+  height: 320px;
+
+  background:
+    radial-gradient(
+      #ffffff16 1px,
+      transparent 1px
+    ) center / 18px 18px,
+    radial-gradient(
+      ellipse at 28% 50%,
+      #8b5cf611,
+      transparent 70%
+    ),
+    #0f131d;
+}
+
+.db-connections {
+  position: absolute;
+  inset: 0;
+
+  width: 100%;
+  height: 100%;
+
+  pointer-events: none;
+}
+
+.db-edge {
+  fill: none;
+  stroke: #665991;
+  stroke-width: 1.5;
+
+  vector-effect: non-scaling-stroke;
+}
+
+.db-edge-flow {
+  fill: none;
+
+  stroke: #b79fff;
+  stroke-width: 0.45;
+  stroke-linecap: round;
+  stroke-dasharray: 8 100;
+
+  animation: db-travel 3s linear infinite;
+}
+
+@keyframes db-travel {
+  0% {
+    stroke-dashoffset: 10;
+  }
+
+  65%,
+  100% {
+    stroke-dashoffset: -100;
+  }
+}
+
+.db-page .db-graph-node {
+  position: absolute;
+  z-index: 2;
+
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  width: 39%;
+  max-width: 190px;
+
+  min-height: 52px;
+
+  padding: 9px 12px;
+
+  text-align: left;
+
+  border-radius: 10px;
+  border: 1px solid #59627a;
+
+  background: #19202e;
+  color: #edf0fb;
+
+  transform: translate(-50%, -50%);
+
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.db-graph-node:hover:not(:disabled) {
+  border-color: #bda3ff;
+
+  box-shadow: 0 0 20px #a78bfa18;
+}
+
+.db-graph-node strong {
+  display: block;
+
+  width: 100%;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.db-node-type {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  font-size: 10px;
+  color: #a5b2cb;
+}
+
+.db-node-type i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+
+  background: currentColor;
+}
+
+.db-page .db-root-node {
+  top: 50%;
+  left: 24%;
+
+  border-color: #a78bfa90;
+  background: #211c35;
+
+  box-shadow:
+    0 0 0 4px #a78bfa0a,
+    0 0 35px #8b5cf61c;
+}
+
+.db-root-node .db-node-type {
+  color: #bca7ff;
+}
+
+.db-page .db-child-node {
+  left: 76%;
+
+  border-color: #65b9e845;
+  background: #152331;
+}
+
+.db-child-node .db-node-type {
+  color: #7ecaf7;
+}
+
+.db-graph-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+
+  padding: 17px 22px;
+}
+
+.db-graph-footer > div {
+  color: #a3adc4;
+  font-size: 13px;
+}
+
+.db-graph-footer strong {
+  color: #e3d9ff;
+}
+
+.db-graph-footer small {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  color: #8995ae;
+}
+
+/* =========================================
+   QUICK ACTIONS
+========================================= */
+
+.db-quick-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.db-actions {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-evenly;
+
+  padding: 10px 14px;
+}
+
+.db-page .db-action {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+
+  width: 100%;
+  padding: 18px 14px;
+
+  text-align: left;
+
+  border: 1px solid transparent;
+  border-radius: 11px;
+
+  background: transparent;
+  color: #edf0fb;
+
+  transition:
+    border-color 200ms ease,
+    background 200ms ease,
+    transform 200ms ease;
+}
+
+.db-action:hover:not(:disabled) {
+  transform: translateX(3px);
+
+  background: #ffffff05;
+  border-color: #ffffff0d;
+}
+
+.db-action-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+
+  flex: 1;
+  min-width: 0;
+}
+
+.db-action-copy strong {
+  font-size: 14px;
+  font-weight: 550;
+}
+
+.db-action-copy span {
+  color: #929eb5;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.db-action > svg {
+  color: #697590;
+
+  transition: color 200ms ease;
+}
+
+.db-action:hover > svg {
+  color: var(--db-tone);
+}
+
+/* =========================================
+   REPOSITORIES AND ACTIVITY
+========================================= */
+
+.db-repositories,
+.db-history {
+  padding: 5px 22px;
+}
+
+.db-page .db-repository,
+.db-history-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+
+  width: 100%;
+  min-width: 0;
+  min-height: 74px;
+
+  padding: 14px 0;
+
+  background: transparent;
+  color: #edf0fb;
+
+  border: none;
+  border-bottom: 1px solid #ffffff0c;
+
+  text-align: left;
+}
+
+.db-repository:last-child,
+.db-history-row:last-child {
+  border-bottom: none;
+}
+
+.db-repo-icon,
+.db-history-icon {
+  display: grid;
+  place-items: center;
+
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+
+  color: #bca7ff;
+  background: #a78bfa10;
+
+  border-radius: 9px;
+}
+
+.db-history-icon {
+  color: #f6b572;
+  background: #f6b57210;
+}
+
+.db-repo-name,
+.db-history-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  flex: 1;
+  min-width: 0;
+}
+
+.db-repo-name strong,
+.db-history-copy strong {
+  font-size: 14px;
+  font-weight: 500;
+
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.db-repo-name small,
+.db-history-copy small {
+  color: #929eb5;
+  font-size: 12px;
+
+  overflow-wrap: anywhere;
+}
+
+.db-repo-name small {
+  color: #62d8b3;
+}
+
+.db-repository > svg {
+  color: #74819c;
+  transition: transform 200ms ease;
+}
+
+.db-repository:hover:not(:disabled) > svg {
+  color: #b7a3ff;
+  transform: translateX(4px);
+}
+
+.db-repository:hover:not(:disabled) strong {
+  color: #c9b7ff;
+}
+
+.db-history-count {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.db-history-count strong {
+  color: #f2c183;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.db-history-count small {
+  color: #929eb5;
+  font-size: 11px;
+}
+
+/* =========================================
+   EMPTY STATES
+========================================= */
+
+.db-empty,
+.db-onboarding {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  gap: 12px;
+
+  min-height: 250px;
+  padding: 32px;
+
+  text-align: center;
+}
+
+.db-empty > svg {
+  width: 30px;
+  height: 30px;
+
+  color: #a78bfa;
+}
+
+.db-empty h3 {
+  font-size: 16px;
+  font-weight: 550;
+}
+
+.db-empty p,
+.db-onboarding p {
+  color: #929eb5;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.db-small-empty {
+  min-height: 250px;
+}
+
+.db-onboarding {
+  min-height: 360px;
+
+  border-radius: 18px;
+  border: 1px dashed #a78bfa40;
+
+  background:
+    radial-gradient(
+      ellipse at center,
+      #8b5cf611,
+      transparent 70%
+    ),
+    #121521;
+}
+
+.db-onboarding-icon {
+  display: grid;
+  place-items: center;
+
+  width: 64px;
+  height: 64px;
+
+  margin-bottom: 10px;
+
+  border-radius: 18px;
+
+  background: #a78bfa15;
+  color: #b7a3ff;
+}
+
+.db-onboarding-icon svg {
+  width: 30px;
+  height: 30px;
+}
+
+.db-onboarding h2 {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.8px;
+}
+
+.db-onboarding p {
+  max-width: 480px;
+}
+
+.db-onboarding-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+
+  margin-top: 10px;
+}
+
+/* =========================================
+   FOOTER
+========================================= */
+
+.db-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 15px;
+
+  margin-top: 12px;
+  padding-top: 24px;
+
+  border-top: 1px solid #ffffff10;
+
+  color: #8290a9;
+  font-size: 12px;
+}
+
+.db-footer > div {
+  display: flex;
+  gap: 20px;
+}
+
+.db-footer button {
+  background: transparent;
+  border: none;
+  color: #a3aec6;
+  font-size: 12px;
+}
+
+.db-footer button:hover {
+  color: #b7a3ff;
+}
+
+/* =========================================
+   LOADING
+========================================= */
+
+.db-spinner {
+  width: 28px;
+  height: 28px;
+
+  border: 3px solid #a78bfa25;
+  border-top-color: #b7a3ff;
+
+  border-radius: 50%;
+
+  animation: db-spin 800ms linear infinite;
+}
+
+@keyframes db-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 1250px) {
+  .db-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1100px) {
+  .db-main-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .db-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 850px) {
+  .db-bottom-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .db-welcome {
+    align-items: flex-start;
+  }
+
+  .db-page {
+    gap: 18px;
+  }
+
+  .db-panel-header {
+    padding: 19px;
+  }
+
+  .db-metric {
+    padding: 18px;
+  }
+}
+
+@media (max-width: 570px) {
+  .db-metrics {
+    gap: 10px;
+  }
+
+  .db-page .db-metric {
+    padding: 16px;
+  }
+
+  .db-metric-top {
+    margin-bottom: 17px;
+  }
+
+  .db-metric-label {
+    font-size: 12px;
+  }
+
+  .db-metric small {
+    font-size: 10px;
+  }
+
+  .db-icon {
+    width: 36px;
+    height: 36px;
+  }
+
+  .db-current {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 16px;
+  }
+
+  .db-current-info {
+    max-width: 100%;
+  }
+
+  .db-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .db-graph {
+    height: 340px;
+  }
+
+  .db-page .db-graph-node {
+    width: 43%;
+    padding: 9px;
+  }
+
+  .db-graph-node strong {
+    font-size: 11px;
+  }
+
+  .db-preview-toolbar {
+    padding-inline: 15px;
+  }
+
+  .db-graph-footer {
+    padding: 15px;
+  }
+
+  .db-repositories,
+  .db-history {
+    padding-inline: 16px;
+  }
+
+  .db-footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-page,
+  .db-spinner,
+  .db-edge-flow {
+    animation: none;
+  }
+
+  .db-page * {
+    transition: none;
+  }
+}

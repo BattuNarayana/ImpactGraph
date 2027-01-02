@@ -1,32 +1,381 @@
-/* Dependency explorer — semantic graph styling */
-.react-flow__node .graph-card {
-  background: var(--panel-elevated);
-  border-color: var(--graph-neutral, #64748b);
-  color: var(--ink);
+/* Scoped to Dependency explorer. Keep graph-screen.css for fullscreen behavior. */
+.workspace .explore-grid.igx {
+  --igx-in: #ffbe70;
+  --igx-out: #65d6ef;
+  --igx-purple: #c2afff;
+  --igx-line: #ffffff16;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(242px, 21vw, 310px);
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
 }
-.react-flow__node .graph-card.root,
-.react-flow__node .graph-card.target {
-  border-color: var(--accent-strong);
-  background: var(--accent-background);
+.igx .panel.ig-map,
+.igx .panel.inspector {
+  background: #111520;
+  border: 1px solid var(--igx-line);
+  border-radius: 16px;
+  min-width: 0;
 }
-.react-flow__node .graph-card.affected:not(.target) {
-  border-color: var(--warning);
-  background: color-mix(in srgb, var(--warning) 7%, var(--panel));
+.igx .panel > .bar {
+  padding: 14px 18px;
+  background: #161a28;
+  border-color: var(--igx-line);
 }
-.react-flow__node .graph-card.affected.indirect:not(.target) {
-  border-color: var(--communication);
+.igx .panel > .bar h2 {
+  font-size: 15px;
+  letter-spacing: -0.35px;
+  font-weight: 600;
+}
+.igx .ig-map > .bar > span {
+  font: 12px var(--font-geist-mono, monospace);
+  color: #bac2dc;
+}
+.igx .panel .secondary {
+  border: 1px solid #ffffff21;
+  border-radius: 9px;
+  background: #202637;
+  color: #e0e4f2;
+  font-size: 12px;
+}
+.igx .panel .secondary:hover:enabled {
+  border-color: #ab91ff80;
+  background: #28243d;
+}
+.igx .ig-map > .tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: #111520;
+  flex-wrap: wrap;
+}
+.igx .finder {
+  min-width: min(200px, 100%);
+}
+.igx .search {
+  background: #0b0e19;
+  border: 1px solid #ffffff19;
+  border-radius: 10px;
+}
+.igx .search:focus-within {
+  border-color: #b89eff;
+}
+.igx .finder .matches {
+  background: #151a29;
+  border-radius: 12px;
+  border: 1px solid #393c55;
+  z-index: 15;
+  max-height: min(300px, 38vh);
+}
+.igx .matches button {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+  text-align: left;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--igx-line);
+}
+.igx .matches button:hover,
+.igx .matches button:focus-visible {
+  background: #24273c;
+}
+.igx .matches small {
+  font-size: 11px;
+  color: #adb8d0;
+}
+.igx .ig-map:not(.ig-wide) > .canvas {
+  height: clamp(450px, 64dvh, 840px);
+}
+.igx .ig-map > .canvas {
+  background:
+    radial-gradient(ellipse at center, #18162c66, transparent 75%), #0b0e18;
+}
+.igx .map-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px;
+  color: #aeb6cc;
+  font-size: 12px;
+}
+.igx .map-caption strong {
+  color: var(--igx-purple);
+  font-weight: 550;
+}
+.igx .map-caption span:last-child {
+  margin-left: auto;
+}
+.igx .ig-map.ig-wide > .map-caption {
+  display: none;
+}
+
+/* Node sizes come from the same constants as Dagre and the camera. */
+.igx .react-flow__node .graph-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1px solid #46516c;
+  border-radius: 14px;
+  background: #181e2e;
+  color: #f6f7ff;
+  padding: 11px 13px;
+  box-shadow: 0 5px 18px #0003;
+  transition:
+    border-color 0.18s,
+    box-shadow 0.18s;
+}
+.igx .graph-card .graph-meta {
+  display: flex;
+  justify-content: space-between;
+  color: #aab5cf;
+  font-size: 11px;
+}
+.igx .graph-card .graph-label {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.35px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #faf9ff;
+}
+.igx .react-flow__node .graph-card.root,
+.igx .react-flow__node .graph-card.target {
+  background: linear-gradient(120deg, #2b2349, #1c1c36);
+  border-color: #9f82f6;
+}
+.igx .react-flow__node .graph-card.affected:not(.target) {
+  border-color: var(--igx-in);
+  background: #28221f;
+}
+.igx .react-flow__node .graph-card.affected.indirect:not(.target) {
+  border-color: var(--igx-out);
   border-style: dashed;
-  background: color-mix(in srgb, var(--communication) 7%, var(--panel));
+  background: #142733;
 }
-.react-flow__node .graph-card.target { border-style: solid; }
-.graph-card .graph-meta { color: var(--soft); }
-.graph-card .graph-label { color: var(--ink); }
-.graph-role-origin { color: var(--accent); }
-.graph-role-impact { color: var(--warning); }
-.graph-role-indirect { color: var(--communication); }
-.graph-card .graph-branch { border-color: var(--border-hover); color: var(--communication); }
-.graph-card .graph-branch:hover:not(:disabled) { background: var(--panel-elevated); }
-.graph-card .graph-more { color: var(--communication); }
-.graph-card .react-flow__handle { background: var(--soft); border-color: var(--bg); }
-.map-caption .line-key { border-color: var(--graph-neutral, #64748b); }
-.graph-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; }
+.igx .react-flow__node .graph-card.is-inspected,
+.igx .react-flow__node .graph-card:hover {
+  box-shadow:
+    0 0 0 3px #af92ff40,
+    0 8px 30px #8566ff21;
+}
+.igx .graph-role-origin {
+  color: var(--igx-purple);
+}
+.igx .igx-in-text,
+.igx .graph-role-impact,
+.igx .dependents {
+  color: var(--igx-in);
+}
+.igx .igx-out-text,
+.igx .graph-role-indirect,
+.igx .dependencies {
+  color: var(--igx-out);
+}
+.igx .igx-branches {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.igx .igx-side {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+}
+.igx .igx-side button {
+  font-size: 11px;
+  font-weight: 550;
+  min-width: 0;
+  white-space: nowrap;
+  padding: 4px 2px;
+  border: 1px solid color-mix(in srgb, currentColor 26%, transparent);
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  color: inherit;
+  border-radius: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.igx .igx-side .graph-branch {
+  flex: 1;
+}
+.igx .igx-side .graph-more {
+  width: 23px;
+  flex: none;
+}
+.igx .igx-side button:enabled:hover,
+.igx .igx-side button[aria-expanded="true"] {
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+.igx .graph-card .react-flow__handle {
+  width: 9px;
+  height: 9px;
+  border: 2px solid #101320;
+  background: var(--igx-out);
+}
+.igx .graph-card .react-flow__handle-left {
+  background: var(--igx-in);
+}
+.igx .react-flow__edge:is(.igx-in, .igx-out) .react-flow__edge-path {
+  stroke-dasharray: 9 5;
+  animation: igx-flow 1.2s linear infinite;
+}
+@keyframes igx-flow {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+.igx .ig-map .react-flow .ig-camera {
+  border-radius: 12px;
+  border-color: #41475d;
+  background: #131828f5;
+  max-width: calc(100% - 12px);
+  flex-wrap: wrap;
+}
+.igx .ig-camera button {
+  background: #22283b;
+  color: #e1e6fa;
+  border-radius: 7px;
+}
+.igx .ig-camera button:hover {
+  background: #463b70;
+}
+.igx .ig-camera output {
+  color: var(--igx-purple);
+}
+.igx .inspector .inset {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0, 1fr);
+}
+.igx .inspector .kind {
+  color: var(--igx-purple);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+.igx .inspector h3 {
+  font-size: 21px;
+  letter-spacing: -0.6px;
+  margin: 0;
+  line-height: 1.25;
+}
+.igx .inspector code,
+.igx-file {
+  font: 12px/1.6 var(--font-geist-mono, monospace);
+  color: #b1bdd6;
+  white-space: normal;
+}
+.igx-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.igx-stats > div {
+  padding: 12px;
+  background: #0c101c;
+  border: 1px solid var(--igx-line);
+  border-radius: 10px;
+  font-size: 12px;
+}
+.igx-stats strong {
+  display: block;
+  font-size: 24px;
+  font-weight: 550;
+}
+.igx-file small {
+  display: block;
+  color: #edf0fa;
+  margin-bottom: 6px;
+  font: 500 13px var(--font-geist-sans, sans-serif);
+}
+.igx .inspector .inset > button {
+  width: 100%;
+  justify-content: center;
+  margin: 0;
+  min-height: 39px;
+}
+.igx .inspector .primary {
+  background: #beaaff;
+  color: #151023;
+  border-radius: 9px;
+  font-weight: 600;
+}
+.igx-peers {
+  border-top: 1px solid var(--igx-line);
+  padding-top: 12px;
+}
+.igx-peers summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: #d1d8ed;
+}
+.igx-peers > div {
+  max-height: 210px;
+  overflow: auto;
+}
+.igx-peers button {
+  display: block;
+  text-align: left;
+  padding: 8px;
+  font-size: 12px;
+  color: var(--igx-purple);
+  overflow-wrap: anywhere;
+  width: 100%;
+}
+.igx-peers button:hover {
+  background: #ffffff07;
+}
+.igx button:focus-visible {
+  outline: 2px solid #cbbaff;
+  outline-offset: 2px;
+}
+@media (max-width: 1150px) {
+  .workspace .explore-grid.igx {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 650px) {
+  .igx .ig-map > .tools,
+  .igx .panel > .bar {
+    padding: 10px;
+  }
+  .igx .ig-map > .tools .finder {
+    flex-basis: 100%;
+  }
+  .igx .ig-map:not(.ig-wide) > .canvas {
+    height: clamp(380px, 60dvh, 630px);
+  }
+  .igx .map-caption span:last-child {
+    margin: 0;
+  }
+  .igx .ig-map .react-flow .ig-camera {
+    margin: 6px;
+  }
+  .igx .ig-camera button,
+  .igx .ig-camera output {
+    font-size: 11px;
+    padding: 6px 5px;
+  }
+}
+@media (max-height: 410px) {
+  .igx .ig-map.ig-wide > .tools {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .igx .react-flow__edge:is(.igx-in, .igx-out) .react-flow__edge-path {
+    animation: none;
+    stroke-dasharray: none;
+  }
+  .igx .react-flow__node .graph-card {
+    transition: none;
+  }
+}

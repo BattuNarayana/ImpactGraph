@@ -1,24 +1,339 @@
-.impact-results {display:grid;gap:18px;min-width:0;overflow-wrap:anywhere}
-.impact-caveat {color:var(--muted);font-size:13px;margin:0}
-.impact-metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.impact-stat {background:var(--panel);border:1px solid var(--border);border-top:2px solid var(--role);border-radius:var(--radius-md);padding:18px;display:grid;gap:8px}
-.impact-results .origin {--role:var(--graph-origin);--role-bg:var(--accent-background)}
-.impact-results .direct {--role:var(--graph-direct);--role-bg:var(--warning-background)}
-.impact-results .indirect {--role:var(--graph-indirect);--role-bg:var(--info-background)}
-.impact-results .unknown {--role:var(--muted);--role-bg:var(--surface-inset)}
-.impact-stat span,.impact-class small,.impact-route-node small {color:var(--muted);font-size:12px}
-.impact-stat strong {font-size:30px;color:var(--role)}
-.impact-filters {display:flex;flex-wrap:wrap;gap:8px;padding:12px;border-bottom:1px solid var(--border)}
-.impact-filters button {padding:7px 12px;border:1px solid var(--border);border-radius:7px;color:var(--soft)}
-.impact-filters button[aria-pressed=true] {background:var(--accent-background);color:var(--accent);border-color:var(--accent)}
-.impact-entry {border-bottom:1px solid var(--border)}
-.impact-entry-button {display:flex;align-items:center;text-align:left;gap:12px;width:100%;padding:14px;color:var(--ink)}
-.impact-entry-button:hover,.impact-entry-button[aria-expanded=true] {background:var(--panel-elevated)}
-.impact-class {display:grid;gap:4px;flex:1;min-width:0}
-.impact-role {color:var(--role);font-size:12px;flex-shrink:0}
-.impact-evidence {display:grid;gap:12px;padding:18px;background:var(--surface-inset);font-size:13px;color:var(--soft)}
-.impact-route {display:grid;gap:8px;max-width:640px;margin:auto;width:100%}
-.impact-route-node {display:grid;gap:4px;text-align:center;padding:12px;border:1px solid var(--role);background:var(--role-bg);border-radius:8px;color:var(--role)}
-.impact-route-node.indirect {border-style:dashed}
-.impact-route-arrow {text-align:center;color:var(--muted);font-size:12px}
-@media(max-width:650px){.impact-metrics {grid-template-columns:1fr}.impact-entry-button {flex-wrap:wrap}.impact-class {flex-basis:75%}}
+.ig-impact {
+  --line: #ffffff17;
+  --muted: #a9b3ca;
+  --purple: #c4afff;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  color: #f2f3ff;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+  font-size: 14px;
+}
+.ig-impact section {
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #121521;
+  min-width: 0;
+}
+.ig-impact .ip-target {
+  background:
+    radial-gradient(ellipse at right top, #8b5cf61f, transparent 65%), #141623;
+  border-color: #b49aff38;
+}
+.ig-impact .ip-title,
+.ig-impact .ip-controls,
+.ig-impact .ip-selection,
+.ig-impact .ip-suggestions,
+.ig-impact .ip-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ig-impact .ip-title {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.ig-impact h2 {
+  font-size: 18px;
+  line-height: 1.3;
+  letter-spacing: -0.5px;
+  margin: 0;
+  font-weight: 600;
+}
+.ig-impact small,
+.ig-impact p {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+  margin: 0;
+}
+.ig-impact button {
+  cursor: pointer;
+  border: none;
+  color: var(--purple);
+  background: transparent;
+  font-size: 13px;
+}
+.ig-impact button:hover:enabled {
+  color: white;
+}
+.ig-impact button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.ig-impact button:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
+}
+.ig-impact .ip-search {
+  flex: 1;
+  min-width: 0;
+  padding: 0 14px;
+  background: #0c0e18;
+  border-radius: 10px;
+  border: 1px solid #ffffff21;
+  color: var(--muted);
+}
+.ig-impact .ip-search:focus-within {
+  border-color: var(--purple);
+  box-shadow: 0 0 0 3px #beacff14;
+}
+.workspace .ig-impact .ip-search input {
+  background: none;
+  padding: 0;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  height: 44px;
+  font-size: 14px;
+  color: #f3f1ff;
+  flex: 1;
+}
+.workspace .ig-impact select {
+  width: 185px;
+  min-height: 46px;
+  background: #0c0e18;
+  color: #d8def1;
+  border: 1px solid #ffffff21;
+  border-radius: 10px;
+  color-scheme: dark;
+}
+.ig-impact .ip-run {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  background: #bfaaff;
+  color: #1c1531;
+  font-weight: 650;
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: 10px;
+}
+.ig-impact .ip-run:hover:enabled {
+  background: #d2c2ff;
+  color: #17132a;
+}
+.ip-selection,
+.ip-suggestions,
+.ip-options {
+  margin-top: 16px;
+}
+.ip-selection > div {
+  flex: 1;
+  min-width: 0;
+}
+.ip-selection svg {
+  color: var(--purple);
+  flex: none;
+}
+.ip-suggestions {
+  flex-wrap: wrap;
+}
+.ig-impact .ip-suggestions button,
+.ig-impact .ip-more {
+  border: 1px solid #bfafff30;
+  background: #ac91ff0c;
+  padding: 7px 11px;
+  border-radius: 9px;
+  max-width: 100%;
+}
+.ip-options {
+  max-height: 270px;
+  overflow: auto;
+}
+.ig-impact .ip-options button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+  padding: 11px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.ip-options button small {
+  flex: none;
+}
+.ig-impact .ip-options button:hover,
+.ig-impact .ip-entry:hover,
+.ig-impact .ip-entry[aria-expanded="true"] {
+  background: #b9a1ff0c;
+}
+.ip-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  gap: 12px;
+}
+.ig-impact [data-kind="all"] {
+  --tone: #bea7ff;
+}
+.ig-impact [data-kind="direct"] {
+  --tone: #ffc176;
+}
+.ig-impact [data-kind="indirect"] {
+  --tone: #70dbef;
+}
+.ig-impact [data-kind="unknown"] {
+  --tone: #b5bdd3;
+}
+.ig-impact .ip-metrics button {
+  display: grid;
+  gap: 7px;
+  text-align: left;
+  padding: 16px;
+  background: #0d101b;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: #c3cce1;
+}
+.ig-impact .ip-metrics button:is([aria-pressed="true"], :hover) {
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 8%, #10131d);
+}
+.ip-metrics strong {
+  color: var(--tone);
+  font-size: 30px;
+  letter-spacing: -1px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.ip-metrics span:before {
+  content: "";
+  display: inline-block;
+  background: var(--tone);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 7px;
+}
+.ip-distribution {
+  display: flex;
+  gap: 3px;
+  height: 9px;
+  overflow: hidden;
+  border-radius: 8px;
+  margin: 18px 0 12px;
+}
+.ip-distribution span {
+  background: var(--tone);
+}
+.ip-zero {
+  padding: 22px 12px;
+  margin: 16px 0;
+  background: #0e111c;
+  border: 1px dashed #ffffff23;
+  border-radius: 12px;
+  text-align: center;
+}
+.ig-impact .ip-zero strong {
+  display: block;
+  margin-bottom: 5px;
+}
+.ip-results .ip-controls {
+  margin-bottom: 14px;
+}
+.ip-results article {
+  border-top: 1px solid var(--line);
+}
+.ig-impact .ip-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  width: 100%;
+  gap: 12px;
+  align-items: center;
+  padding: 16px 8px;
+  text-align: left;
+  color: #e9ecfb;
+}
+.ip-entry strong {
+  display: block;
+  font-size: 15px;
+  letter-spacing: -0.25px;
+}
+.ip-entry [data-kind] {
+  font-size: 12px;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 9%, transparent);
+  border-radius: 7px;
+  padding: 5px 9px;
+}
+.ip-entry b {
+  font-size: 20px;
+  font-weight: 400;
+  color: #bfabff;
+}
+.ip-evidence {
+  background: #0c101b;
+  padding: 20px;
+  border-radius: 12px;
+  margin-bottom: 12px;
+  text-align: center;
+}
+.ip-evidence ol {
+  max-width: 570px;
+  margin: 16px auto;
+  padding: 0;
+  list-style: none;
+}
+.ip-evidence li > small {
+  padding: 6px;
+}
+.ip-evidence li > div {
+  background: color-mix(in srgb, var(--tone) 7%, #101420);
+  border: 1px solid color-mix(in srgb, var(--tone) 52%, transparent);
+  border-radius: 11px;
+  padding: 12px;
+  color: var(--tone);
+}
+.ip-evidence li[data-kind="indirect"] > div {
+  border-style: dashed;
+}
+.ig-impact .ip-more {
+  display: block;
+  margin: 12px auto 0;
+}
+@container (max-width:600px) {
+  .ig-impact section {
+    padding: 15px;
+  }
+  .ig-impact .ip-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workspace .ig-impact select {
+    width: 100%;
+  }
+  .ip-metrics {
+    grid-template-columns: 1fr;
+  }
+  .ig-impact .ip-metrics button {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px;
+  }
+  .ip-metrics strong {
+    font-size: 23px;
+  }
+  .ig-impact .ip-entry {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .ip-entry [data-kind] {
+    grid-row: 2;
+    justify-self: start;
+  }
+  .ip-entry b {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+  .ip-evidence {
+    padding: 12px;
+  }
+}
